@@ -1,0 +1,25 @@
+[project]
+name = "opspilot-ai"
+version = "0.1.0"
+description = "AI-powered incident response and root cause analysis platform"
+requires-python = ">=3.12"
+
+# This root pyproject.toml exists only to declare a uv workspace.
+# Each real package (backend, each toy service) has its own pyproject.toml
+# and is developed/installed independently, but `uv sync` at the repo root
+# resolves and locks all of them together into one consistent environment.
+# This is the standard pattern for a Python monorepo with multiple deployable
+# services that still want a single shared lockfile for local development.
+[tool.uv.workspace]
+members = [
+    "backend",
+    "toy-services/user-service",
+    "toy-services/order-service",
+    "toy-services/notification-service",
+    "toy-services/recommendation-service",
+]
+
+# Ruff and mypy configuration deliberately live in their own dedicated files
+# (ruff.toml, mypy.ini) rather than nested under [tool.*] here, so each tool's
+# config can be read, reviewed, and referenced by CI independently of the
+# workspace metadata above.

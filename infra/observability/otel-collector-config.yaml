@@ -1,0 +1,39 @@
+# OpenTelemetry Collector — the vendor-neutral pipeline every service sends
+# telemetry to (Phase 1, Section 3). This is deliberately the only place
+# that knows the telemetry is currently going to Prometheus/Loki instead
+# of AWS ADOT/CloudWatch/X-Ray: application code only ever talks OTLP to
+# this collector, never to a specific backend directly.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+  loki:
+    endpoint: http://loki:3100/loki/api/v1/push
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus, debug]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [loki, debug]

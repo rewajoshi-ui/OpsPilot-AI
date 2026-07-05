@@ -1,0 +1,16 @@
+# Auto-provisions Grafana's datasources on container start, so there's no
+# manual "add a datasource" click-through step for a fresh clone of this repo.
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://loki:3100

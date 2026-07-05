@@ -1,0 +1,13 @@
+# Wires up the dashboards folder now so dropping a .json dashboard file
+# here in a later milestone (e.g. "OpsPilot health" from Phase 1, Section
+# 10) is picked up automatically with no further Grafana configuration.
+
+apiVersion: 1
+
+providers:
+  - name: opspilot-dashboards
+    orgId: 1
+    folder: OpsPilot
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards

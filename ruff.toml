@@ -1,0 +1,34 @@
+# Ruff configuration — applies to every Python package in this monorepo
+# (backend + all toy services). One shared config keeps style consistent
+# across services that are otherwise independently deployable.
+
+line-length = 100
+target-version = "py312"
+extend-exclude = ["migrations", ".venv", "build", "dist"]
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "I",   # isort (import sorting)
+    "UP",  # pyupgrade (modern Python idioms)
+    "B",   # flake8-bugbear (likely bugs / footguns)
+    "SIM", # flake8-simplify
+    "C4",  # flake8-comprehensions
+    "PIE", # flake8-pie (misc lint rules)
+    "RET", # flake8-return
+    "PTH", # flake8-use-pathlib (no os.path)
+]
+ignore = [
+    "E501", # line length is enforced by the formatter, not the linter
+]
+
+[lint.isort]
+known-first-party = ["opspilot"]
+
+[lint.per-file-ignores]
+"tests/**/*.py" = ["B011"]  # assert False is fine in tests
+
+[format]
+quote-style = "double"
+indent-style = "space"
