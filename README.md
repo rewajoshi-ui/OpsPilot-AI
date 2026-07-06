@@ -14,10 +14,10 @@ for why, and the full design rationale below.
 
 ## Status
 
-🚧 **Milestone 2 complete: Backend Foundation.** Middleware, structured
-error handling, cursor pagination, Alembic, Redis client, and a LangGraph
-placeholder are wired up. Still no auth, incidents, agents, or frontend
-logic. See [Milestones](#milestones) for what's next.
+🚧 **Data Layer complete.** The Phase 2 schema is now real SQLAlchemy
+models with a first Alembic migration and a repository layer over the
+core entities. Still no service-layer business logic, auth, incidents
+API, or agents. See [Development Phases](#development-phases) below.
 
 ## Architecture at a glance
 
@@ -43,15 +43,17 @@ every decision:
 ```
 opspilot-ai/
 ├── backend/                  FastAPI + LangGraph investigation pipeline
+│   ├── alembic/                migrations (env.py wired to Settings + async engine)
 │   └── src/opspilot/
-│       ├── api/               versioned route layer (api/v1/...)
-│       ├── core/               config, logging
-│       ├── db/                 SQLAlchemy engine/session
-│       ├── domain/              framework-free entities (Phase 2 schema → Pydantic)
-│       ├── services/            business logic, orchestrates repositories
-│       ├── repositories/        the only layer that speaks SQLAlchemy
-│       └── agents/              LangGraph nodes, state, checkpointing
-├── frontend/                 Next.js dashboard
+│       ├── api/                 versioned route layer (api/v1/...)
+│       ├── core/                 config, logging, middleware, error handling, pagination
+│       ├── db/                   SQLAlchemy engine/session, declarative Base, Redis client
+│       ├── domain/models/         ORM models — the Phase 2 schema as SQLAlchemy classes
+│       ├── schemas/               shared Pydantic response/error/pagination models
+│       ├── services/              business logic, orchestrates repositories (empty until Platform Services)
+│       ├── repositories/          the only layer that speaks SQLAlchemy directly
+│       └── agents/                LangGraph nodes, state, checkpointing (placeholder until Agent Intelligence)
+├── frontend/                  Next.js dashboard
 ├── toy-services/            4 independent FastAPI services (Phase 1 §2)
 │   ├── user-service/
 │   ├── order-service/
@@ -64,6 +66,18 @@ opspilot-ai/
 ├── scripts/                  dev scripts (wait-for-postgres, db seeding)
 ├── tests/integration/        cross-service / end-to-end tests
 └── docker-compose.yml        the entire local stack, one command
+```
+
+## Database migrations
+
+The schema lives as SQLAlchemy models under `backend/src/opspilot/domain/models/`
+and as Alembic migrations under `backend/alembic/versions/`. With Postgres
+running (`make up`, or just the `postgres` service):
+
+```bash
+make migrate           # apply all migrations
+make migrate-history   # see what's applied
+make migrate-down      # roll back one step
 ```
 
 ## Getting started
@@ -92,21 +106,21 @@ make test         # pytest
 
 Run `make help` for the full command list.
 
-## Milestones
+## Development Phases
 
-This project is built incrementally, one milestone at a time, never as a
-single code dump — see the design-phase docs for why. Repository
-foundation (this commit) is Milestone 1. Upcoming:
+This project is built one phase at a time, never as a single code dump —
+see the design-phase docs for why. Each phase leaves the repository
+runnable, tested, and commit-able before the next one starts.
 
-- ~~Milestone 2 — Backend Foundation~~ ✅ (middleware, error handling, pagination, Alembic, Redis, LangGraph placeholder)
-- Milestone 3 — Database models & migrations (Phase 2 schema as SQLAlchemy models, first real Alembic revision)
-- Milestone 4 — Auth & permission-based RBAC (Phase 3 §2)
-- Milestone 5 — Toy microservice business logic + `/__chaos/inject` fault injection (Phase 1 §2.2)
-- Milestone 6 — Observability wiring (OTel instrumentation in every service)
-- Milestone 7 — LangGraph agents + checkpointing (Phase 4)
-- Milestone 8 — Incident API + frontend dashboard
-- Milestone 9 — Evaluation harness (Phase 0's accuracy metric, Phase 1 §11)
-- Milestone 10 — Terraform (v2, reserved)
+- Foundation ✅ — monorepo skeleton, tooling, middleware, error handling, pagination, Alembic wiring, Redis client, LangGraph placeholder
+- Data Layer ✅ — Phase 2 schema as SQLAlchemy models, first migration, repository layer
+- **Platform Services** 🚧 — service layer, DTOs, business logic for core entities *(current)*
+- Authentication — JWT auth, permission-based RBAC (Phase 3, Section 2)
+- Microservice Ecosystem — toy service business logic + `/__chaos/inject` fault injection (Phase 1, Section 2.2)
+- Observability — OTel instrumentation in every service
+- Agent Intelligence — LangGraph agents + checkpointing (Phase 4)
+- Frontend — the actual incident dashboard
+- Cloud Deployment — Terraform, AWS validation (v2, reserved)
 
 ## Why these tools
 

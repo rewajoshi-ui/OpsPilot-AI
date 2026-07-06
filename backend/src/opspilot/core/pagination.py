@@ -51,7 +51,9 @@ class PaginationParams(BaseModel):
 
 
 def pagination_params(
-    cursor: str | None = Query(default=None, description="Opaque cursor from a previous page's next_cursor"),
+    cursor: str | None = Query(
+        default=None, description="Opaque cursor from a previous page's next_cursor"
+    ),
     limit: int = Query(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
 ) -> PaginationParams:
     """FastAPI dependency: `Depends(pagination_params)` on any list endpoint."""

@@ -55,13 +55,17 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(RequestValidationError)
-    async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    async def handle_validation_error(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
         request_id = _request_id(request)
         # exc.errors() is a list of Pydantic error dicts; collapse to one
         # readable message rather than exposing raw Pydantic internals.
         first_error = exc.errors()[0] if exc.errors() else {}
         field = ".".join(str(p) for p in first_error.get("loc", []))
-        message = f"{field}: {first_error.get('msg', 'invalid value')}" if field else "Invalid request."
+        message = (
+            f"{field}: {first_error.get('msg', 'invalid value')}" if field else "Invalid request."
+        )
         log.info("validation_error", message=message, request_id=request_id)
         return _error_response(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

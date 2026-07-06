@@ -9,7 +9,7 @@
 # revisit — Taskfile is the documented upgrade path, not a rejected idea.
 
 .PHONY: help install lint format typecheck test test-cov up down logs ps \
-        clean seed pre-commit-install
+        clean seed pre-commit-install migrate migrate-down migrate-history migrate-new
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
@@ -56,3 +56,15 @@ clean: ## Remove caches, build artifacts, and local volumes
 
 seed: ## Seed the local database with baseline demo data
 	uv run python scripts/seed_dev_data.py
+
+migrate: ## Apply all pending Alembic migrations
+	cd backend && uv run alembic upgrade head
+
+migrate-down: ## Roll back the most recent migration
+	cd backend && uv run alembic downgrade -1
+
+migrate-history: ## Show migration history
+	cd backend && uv run alembic history --verbose
+
+migrate-new: ## Autogenerate a new migration from model changes (requires a running Postgres). Usage: make migrate-new MSG="add foo table"
+	cd backend && uv run alembic revision --autogenerate -m "$(MSG)"

@@ -13,6 +13,8 @@ async def test_response_includes_a_generated_request_id(client: AsyncClient) -> 
 
 
 async def test_incoming_request_id_is_echoed_back(client: AsyncClient) -> None:
-    response = await client.get("/api/v1/health", headers={REQUEST_ID_HEADER: "req_caller_supplied"})
+    response = await client.get(
+        "/api/v1/health", headers={REQUEST_ID_HEADER: "req_caller_supplied"}
+    )
 
     assert response.headers[REQUEST_ID_HEADER] == "req_caller_supplied"

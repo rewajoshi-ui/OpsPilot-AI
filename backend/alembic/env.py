@@ -9,11 +9,6 @@ Two things worth noting for whoever touches this next:
 2. This project's engine is async (asyncpg), so migrations run through
    `async_engine_from_config` + `run_sync`, not the sync template Alembic
    generates by default.
-
-`target_metadata` currently points at an empty `Base` (no models exist
-yet — this is the repository/backend-foundation milestone). Once ORM
-models are added, import them here (or from a package `__init__` that
-imports all of them) so Alembic's autogenerate can see them.
 """
 
 import asyncio
@@ -26,9 +21,9 @@ from alembic import context
 from opspilot.core.config import get_settings
 from opspilot.db.base import Base
 
-# TODO(next milestone): import ORM models here once they exist, e.g.
-#   from opspilot.domain.models import incident, user  # noqa: F401
-# so Base.metadata is populated for autogenerate.
+# Importing the models package (not `db.base` alone) is what populates
+# Base.metadata with every table — required for autogenerate to see them.
+import opspilot.domain.models  # noqa: F401
 
 config = context.config
 
@@ -54,7 +49,10 @@ def run_migrations_offline() -> None:
 
 
 def _run_migrations_sync(connection: object) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)  # type: ignore[arg-type]
+    context.configure(
+        connection=connection,  # type: ignore[arg-type]
+        target_metadata=target_metadata,
+    )
     with context.begin_transaction():
         context.run_migrations()
 
