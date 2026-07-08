@@ -14,10 +14,11 @@ for why, and the full design rationale below.
 
 ## Status
 
-🚧 **Data Layer complete.** The Phase 2 schema is now real SQLAlchemy
-models with a first Alembic migration and a repository layer over the
-core entities. Still no service-layer business logic, auth, incidents
-API, or agents. See [Development Phases](#development-phases) below.
+🚧 **Platform Services complete.** Organization, User, Project, and
+Service Registry CRUD are live under `/api/v1`, backed by a real service
+layer over the Data Layer's repositories. Still no authentication (these
+endpoints are unauthenticated by design, pending the Authentication
+phase), incidents API, or agents.
 
 ## Architecture at a glance
 
@@ -50,7 +51,7 @@ opspilot-ai/
 │       ├── db/                   SQLAlchemy engine/session, declarative Base, Redis client
 │       ├── domain/models/         ORM models — the Phase 2 schema as SQLAlchemy classes
 │       ├── schemas/               shared Pydantic response/error/pagination models
-│       ├── services/              business logic, orchestrates repositories (empty until Platform Services)
+│       ├── services/              business logic — Organization/User/Project/Service Registry
 │       ├── repositories/          the only layer that speaks SQLAlchemy directly
 │       └── agents/                LangGraph nodes, state, checkpointing (placeholder until Agent Intelligence)
 ├── frontend/                  Next.js dashboard
@@ -114,8 +115,8 @@ runnable, tested, and commit-able before the next one starts.
 
 - Foundation ✅ — monorepo skeleton, tooling, middleware, error handling, pagination, Alembic wiring, Redis client, LangGraph placeholder
 - Data Layer ✅ — Phase 2 schema as SQLAlchemy models, first migration, repository layer
-- **Platform Services** 🚧 — service layer, DTOs, business logic for core entities *(current)*
-- Authentication — JWT auth, permission-based RBAC (Phase 3, Section 2)
+- Platform Services ✅ — Organization/User/Project/Service Registry CRUD, service layer, DI
+- **Authentication** 🚧 — JWT auth, permission-based RBAC (Phase 3, Section 2) *(current)*
 - Microservice Ecosystem — toy service business logic + `/__chaos/inject` fault injection (Phase 1, Section 2.2)
 - Observability — OTel instrumentation in every service
 - Agent Intelligence — LangGraph agents + checkpointing (Phase 4)

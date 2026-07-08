@@ -56,6 +56,22 @@ class BaseRepository(Generic[ModelT]):
         """
         await self._session.delete(entity)
 
+    async def commit(self) -> None:
+        """Finalize the current transaction.
+
+        Called by the service layer, once, after all the repository calls
+        for a use case have been made — a service coordinating multiple
+        writes (e.g. "create a user, then record an audit event") commits
+        once at the end, not after each individual call. Keeping this on
+        the repository (rather than having services import `AsyncSession`
+        directly) means services never touch SQLAlchemy at all.
+        """
+        await self._session.commit()
+
+    async def refresh(self, entity: ModelT) -> None:
+        """Reload server-generated values (e.g. `created_at`) after a commit."""
+        await self._session.refresh(entity)
+
 
 class SoftDeleteRepositoryMixin(Generic[ModelT]):
     """Mixed into repositories for models that have `deleted_at`.

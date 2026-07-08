@@ -12,10 +12,9 @@ from datetime import datetime
 
 from sqlalchemy import select
 
-from opspilot.core.pagination import PaginationParams, decode_cursor, encode_cursor
+from opspilot.core.pagination import PaginationParams, RepositoryPage, decode_cursor, encode_cursor
 from opspilot.domain.models.incident import Incident
 from opspilot.repositories.base import BaseRepository, SoftDeleteRepositoryMixin
-from opspilot.schemas.pagination import CursorPage
 
 
 class IncidentRepository(BaseRepository[Incident], SoftDeleteRepositoryMixin[Incident]):
@@ -23,7 +22,7 @@ class IncidentRepository(BaseRepository[Incident], SoftDeleteRepositoryMixin[Inc
 
     async def list_by_service_paginated(
         self, service_id: uuid.UUID, pagination: PaginationParams
-    ) -> CursorPage[Incident]:
+    ) -> RepositoryPage[Incident]:
         """List incidents for a service, most recently opened first.
 
         Cursor semantics: `CursorData.created_at` here holds the cited
@@ -63,4 +62,4 @@ class IncidentRepository(BaseRepository[Incident], SoftDeleteRepositoryMixin[Inc
             last = items[-1]
             next_cursor = encode_cursor(id_=str(last.id), created_at=last.opened_at)
 
-        return CursorPage[Incident](items=items, next_cursor=next_cursor, has_more=has_more)
+        return RepositoryPage[Incident](items=items, next_cursor=next_cursor, has_more=has_more)

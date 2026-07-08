@@ -24,6 +24,7 @@ os.environ.setdefault("ENVIRONMENT", "ci")
 
 from opspilot.core.config import get_settings  # noqa: E402
 from opspilot.db.base import Base  # noqa: E402
+from opspilot.db.session import get_db_session  # noqa: E402
 from opspilot.main import create_app  # noqa: E402  (must follow env setup above)
 
 # Importing this populates Base.metadata with every table (see
@@ -84,10 +85,23 @@ async def db_engine() -> AsyncIterator[AsyncEngine]:
 async def db_session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     """One test = one transaction, always rolled back — no manual cleanup
     between tests, and tests never see each other's data.
+
+    `join_transaction_mode="create_savepoint"` matters here: Platform
+    Services' repositories call `commit()` as part of normal use-case
+    flow (see `repositories/base.py`). Without this, a service's internal
+    `commit()` would commit the *outer* transaction started below, and
+    the `transaction.rollback()` in teardown would have nothing left to
+    roll back. With it, an inner `commit()` only releases a SAVEPOINT —
+    the outer transaction, and this fixture's isolation guarantee, stays
+    intact regardless of what application code does with its session.
     """
     connection = await db_engine.connect()
     transaction = await connection.begin()
-    session_factory = async_sessionmaker(bind=connection, expire_on_commit=False)
+    session_factory = async_sessionmaker(
+        bind=connection,
+        expire_on_commit=False,
+        join_transaction_mode="create_savepoint",
+    )
     session = session_factory()
 
     yield session
@@ -95,3 +109,25 @@ async def db_session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
     await session.close()
     await transaction.rollback()
     await connection.close()
+
+
+@pytest.fixture
+async def db_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    """An HTTP client for endpoint tests that actually touch the database.
+
+    Overrides `get_db_session` so every request in a test reuses the same
+    transactional `db_session` — writes a test makes are visible to
+    subsequent requests in that same test, and are rolled back afterward
+    by `db_session`'s own teardown. Use this instead of `client` for any
+    endpoint that reads or writes the database.
+    """
+    app = create_app()
+    app.dependency_overrides[get_db_session] = lambda: session_override(db_session)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as async_client:
+        yield async_client
+
+
+async def session_override(session: AsyncSession) -> AsyncIterator[AsyncSession]:
+    yield session
