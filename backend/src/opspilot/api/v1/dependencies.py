@@ -17,6 +17,7 @@ from opspilot.db.session import get_db_session
 from opspilot.repositories.organization import OrganizationRepository
 from opspilot.repositories.project import ProjectRepository, ServiceRepository
 from opspilot.repositories.user import UserRepository
+from opspilot.services.authentication_service import AuthenticationService
 from opspilot.services.organization_service import OrganizationService
 from opspilot.services.project_service import ProjectService
 from opspilot.services.service_registry_service import ServiceRegistryService
@@ -66,3 +67,9 @@ def get_service_registry_service(
     projects: Annotated[ProjectRepository, Depends(get_project_repository)],
 ) -> ServiceRegistryService:
     return ServiceRegistryService(services, projects)
+
+
+def get_authentication_service(
+    users: Annotated[UserRepository, Depends(get_user_repository)],
+) -> AuthenticationService:
+    return AuthenticationService(users)

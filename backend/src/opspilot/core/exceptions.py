@@ -36,6 +36,18 @@ class UnauthorizedError(AppError):
     code = "UNAUTHORIZED"
 
 
+class AuthenticationError(AppError):
+    """Login failed — unknown email, wrong password, or a soft-deleted
+    account (which simply won't be found). Deliberately does not
+    distinguish *which* of these occurred in its message: reporting
+    "wrong password" vs "no such user" separately would let a caller
+    enumerate valid email addresses.
+    """
+
+    status_code = 401
+    code = "AUTHENTICATION_FAILED"
+
+
 class ConflictError(AppError):
     status_code = 409
     code = "CONFLICT"

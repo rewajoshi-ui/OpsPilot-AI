@@ -28,6 +28,28 @@ class UserRepository(BaseRepository[User], SoftDeleteRepositoryMixin[User]):
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_by_email_any_org(self, email: str) -> User | None:
+        """Find a user by email without knowing their organization.
+
+        Needed for login: `get_by_email` above requires an `org_id`
+        because email uniqueness is enforced *per organization* (Phase 2),
+        but a person logging in hasn't told us their org — only an email
+        and a password. If the same email exists in more than one
+        organization, this deterministically returns the oldest account;
+        properly resolving "which org does this login belong to" when
+        emails collide across tenants is a real limitation, left for a
+        later Authentication milestone (e.g. an org-scoped login URL) —
+        not something to solve here.
+        """
+        stmt = (
+            select(User)
+            .where(User.email == email, User.deleted_at.is_(None))
+            .order_by(User.created_at)
+            .limit(1)
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def list_by_org_paginated(
         self,
         org_id: uuid.UUID,
