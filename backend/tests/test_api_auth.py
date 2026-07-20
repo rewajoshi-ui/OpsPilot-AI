@@ -1,6 +1,13 @@
-"""API tests for POST /api/v1/auth/login."""
+"""API tests for POST /api/v1/auth/login and POST /api/v1/auth/refresh."""
 
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import jwt as pyjwt
 from httpx import AsyncClient
+
+from opspilot.core.config import get_settings
+from opspilot.core.jwt import ALGORITHM, TokenType, decode_token
 
 
 async def _create_org_and_user(
@@ -29,7 +36,9 @@ async def test_login_with_correct_credentials_succeeds(db_client: AsyncClient) -
 
     assert response.status_code == 200
     body = response.json()
-    assert body["message"] == "Login successful"
+    assert body["token_type"] == "bearer"
+    assert isinstance(body["access_token"], str) and body["access_token"]
+    assert isinstance(body["refresh_token"], str) and body["refresh_token"]
     assert body["user"]["email"] == "priya@example.com"
     assert "password" not in body["user"]
     assert "hashed_password" not in body["user"]
@@ -109,3 +118,105 @@ async def test_login_rejects_malformed_email(db_client: AsyncClient) -> None:
     )
 
     assert response.status_code == 422
+
+
+async def test_login_access_token_contains_expected_claims(db_client: AsyncClient) -> None:
+    await _create_org_and_user(
+        db_client, email="claims@example.com", password="correct-horse-battery"
+    )
+
+    response = await db_client.post(
+        "/api/v1/auth/login",
+        json={"email": "claims@example.com", "password": "correct-horse-battery"},
+    )
+
+    settings = get_settings()
+    payload = decode_token(response.json()["access_token"], settings=settings)
+
+    assert payload.email == "claims@example.com"
+    assert payload.role == "engineer"
+    assert payload.type == TokenType.ACCESS
+
+
+async def test_login_refresh_token_contains_expected_claims(db_client: AsyncClient) -> None:
+    await _create_org_and_user(
+        db_client, email="refreshclaims@example.com", password="correct-horse-battery"
+    )
+
+    response = await db_client.post(
+        "/api/v1/auth/login",
+        json={"email": "refreshclaims@example.com", "password": "correct-horse-battery"},
+    )
+
+    settings = get_settings()
+    payload = decode_token(response.json()["refresh_token"], settings=settings)
+
+    assert payload.email == "refreshclaims@example.com"
+    assert payload.type == TokenType.REFRESH
+
+
+async def test_refresh_endpoint_issues_new_tokens(db_client: AsyncClient) -> None:
+    await _create_org_and_user(
+        db_client, email="rotate@example.com", password="correct-horse-battery"
+    )
+    login_response = await db_client.post(
+        "/api/v1/auth/login",
+        json={"email": "rotate@example.com", "password": "correct-horse-battery"},
+    )
+    original_refresh_token = login_response.json()["refresh_token"]
+
+    response = await db_client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": original_refresh_token}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["token_type"] == "bearer"
+    assert body["access_token"]
+    assert body["refresh_token"]
+    assert body["refresh_token"] != original_refresh_token
+
+
+async def test_refresh_endpoint_rejects_access_token(db_client: AsyncClient) -> None:
+    await _create_org_and_user(
+        db_client, email="wrongtype@example.com", password="correct-horse-battery"
+    )
+    login_response = await db_client.post(
+        "/api/v1/auth/login",
+        json={"email": "wrongtype@example.com", "password": "correct-horse-battery"},
+    )
+    access_token = login_response.json()["access_token"]
+
+    response = await db_client.post("/api/v1/auth/refresh", json={"refresh_token": access_token})
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "INVALID_TOKEN"
+
+
+async def test_refresh_endpoint_rejects_expired_refresh_token(db_client: AsyncClient) -> None:
+    settings = get_settings()
+    expired_token = pyjwt.encode(
+        {
+            "sub": str(uuid.uuid4()),
+            "email": "expired@example.com",
+            "role": "engineer",
+            "exp": datetime.now(UTC) - timedelta(minutes=1),
+            "type": TokenType.REFRESH.value,
+        },
+        settings.jwt_secret_key,
+        algorithm=ALGORITHM,
+    )
+
+    response = await db_client.post("/api/v1/auth/refresh", json={"refresh_token": expired_token})
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "INVALID_TOKEN"
+
+
+async def test_refresh_endpoint_rejects_malformed_token(db_client: AsyncClient) -> None:
+    response = await db_client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": "not-a-real-token"}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "INVALID_TOKEN"

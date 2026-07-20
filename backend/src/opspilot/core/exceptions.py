@@ -48,6 +48,18 @@ class AuthenticationError(AppError):
     code = "AUTHENTICATION_FAILED"
 
 
+class InvalidTokenError(AppError):
+    """A JWT was missing, expired, malformed, or the wrong type (e.g. an
+    access token presented where a refresh token was expected). The
+    message is always a generic, fixed string (see core/jwt.py) — never
+    PyJWT's own exception text, which could describe internal details of
+    why decoding failed.
+    """
+
+    status_code = 401
+    code = "INVALID_TOKEN"
+
+
 class ConflictError(AppError):
     status_code = 409
     code = "CONFLICT"

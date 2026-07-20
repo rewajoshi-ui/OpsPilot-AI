@@ -45,7 +45,16 @@ async def client() -> AsyncIterator[AsyncClient]:
     drives lifespan explicitly (e.g. the `asgi-lifespan` package).
     """
     app = create_app()
-    transport = ASGITransport(app=app)
+    # raise_app_exceptions=False: Starlette's ServerErrorMiddleware sends
+    # the 500 response for an unhandled exception and then deliberately
+    # re-raises it (so a real ASGI server can log it after the response
+    # is already on the wire). httpx's default (True) treats that re-raise
+    # as fatal and raises it to the test instead of returning the response
+    # — so any test hitting an unhandled exception would see a raw
+    # traceback instead of the 500 the client actually received. This
+    # only changes what the *test transport* does with an already-sent
+    # response; production (uvicorn) is unaffected either way.
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as async_client:
         yield async_client
 
@@ -124,7 +133,8 @@ async def db_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     app = create_app()
     app.dependency_overrides[get_db_session] = lambda: session_override(db_session)
 
-    transport = ASGITransport(app=app)
+    # See `client` fixture above for why raise_app_exceptions=False.
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as async_client:
         yield async_client
 

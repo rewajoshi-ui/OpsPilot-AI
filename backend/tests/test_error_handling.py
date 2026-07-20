@@ -45,7 +45,14 @@ def _build_test_app() -> FastAPI:
 @pytest.fixture
 async def error_client() -> AsyncIterator[AsyncClient]:
     app = _build_test_app()
-    transport = ASGITransport(app=app)
+    # raise_app_exceptions=False: this fixture's whole purpose is to
+    # assert on the 500 response for an unhandled exception. Starlette's
+    # ServerErrorMiddleware sends that response and then re-raises the
+    # original exception (by design, so a real ASGI server can log it);
+    # httpx's default transport treats that re-raise as fatal and raises
+    # it to pytest instead of returning the response it already received.
+    # See conftest.py's `client` fixture for the same reasoning.
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as async_client:
         yield async_client
 
