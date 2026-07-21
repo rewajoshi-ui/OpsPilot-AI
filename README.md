@@ -1,290 +1,177 @@
 # OpsPilot AI
 
-> An AI-powered incident response platform that automates the first stage of production incident investigation.
+AI-powered incident response and root cause analysis platform. A
+multi-agent system (LangGraph) investigates incidents across a real toy
+microservice ecosystem, correlates logs/metrics/deploys, proposes ranked
+root-cause hypotheses with cited evidence, and drafts a postmortem —
+reducing the manual correlation work that eats the first 15 minutes of
+every on-call page.
 
-OpsPilot AI is a production-inspired platform built to explore how modern AI agents can assist engineers during service outages. It combines distributed systems, observability, backend engineering, and agentic AI into a single platform capable of collecting evidence, investigating failures, and generating structured incident reports.
+**Hard constraint: ₹0.** Every piece of this stack is free-tier,
+self-hosted, or locally runnable via Docker Compose. See
+[`docs/architecture/Phase0-Product-Design.md`](docs/architecture/Phase0-Product-Design.md)
+for why, and the full design rationale below.
 
-The project is intentionally built in incremental phases, with each milestone producing a runnable, testable system before introducing additional complexity.
+## Status
 
----
+🚧 **Authentication paused mid-phase; Toy Microservice Ecosystem complete.**
+`POST /api/v1/auth/login` issues JWTs and `POST /api/v1/auth/refresh`
+rotates them, but `get_current_user`, RBAC enforcement, sessions, and
+logout are still pending — picked back up after this milestone. All four
+toy services (Section below) are implemented with real business logic,
+structured logging, request IDs, and fault injection.
 
-## Current Status
+## Architecture at a glance
 
-Current phase: **Authentication**
+| Layer | What it is | Docs |
+|---|---|---|
+| Toy microservice ecosystem | 4 real FastAPI services with injectable failure modes | [Phase 1 §2](docs/architecture/Phase1-System-Architecture.md#2-toy-microservice-ecosystem--design) |
+| Observability | Prometheus + Loki + OpenTelemetry Collector + Grafana (local stand-ins for CloudWatch/X-Ray) | [Phase 1 §3](docs/architecture/Phase1-System-Architecture.md#3-observability-collectors--local-stack-mapped-to-aws) |
+| Backend API | FastAPI, Postgres + pgvector, JWT auth, permission-based RBAC | [Phase 3](docs/architecture/Phase3-API-Contracts.md) |
+| Agent orchestration | LangGraph — Planner, Evidence, Root Cause, Report agents, with checkpoint/resume | [Phase 1 §5](docs/architecture/Phase1-System-Architecture.md#5-agent-orchestration--designed-for-extensibility), [Phase 4](docs/architecture/Phase4-Checkpointing.md) |
+| Frontend | Next.js dashboard | — |
 
-Completed:
+Full design history, in order, with the reasoning and tradeoffs behind
+every decision:
 
-- Foundation
-- Data Layer
-- Platform Services
-- Authentication
+1. [Phase 0 — Product & System Design](docs/architecture/Phase0-Product-Design.md)
+2. [Phase 1 — System Architecture](docs/architecture/Phase1-System-Architecture.md)
+3. [Phase 2 — Database Schema](docs/architecture/Phase2-Database-Schema.md)
+4. [Phase 3 — API Contracts](docs/architecture/Phase3-API-Contracts.md)
+5. [Phase 4 — LangGraph Checkpointing](docs/architecture/Phase4-Checkpointing.md)
 
-In Progress:
-
-- Toy Microservice Ecosystem
-- Distributed Observability
-- Agent Intelligence
-- Frontend Dashboard
-- Cloud Deployment
-
-Current test status:
-
-```
-24 Passed
-51 Skipped
-0 Failed
-```
-
----
-
-## Features
-
-Current capabilities include:
-
-- JWT Authentication
-- Refresh Token Support
-- Organization Management
-- User Management
-- Project Management
-- Service Registry
-- Repository Pattern
-- Service Layer Architecture
-- SQLAlchemy ORM
-- Alembic Database Migrations
-- Cursor Pagination
-- Structured Error Handling
-- Dependency Injection
-- Docker Compose Development Environment
-- LangGraph Integration Scaffold
-
----
-
-## Architecture
-
-```
-                          Next.js Dashboard
-                                 │
-                                 │
-                         FastAPI Backend API
-                                 │
-        ┌────────────────────────┼────────────────────────┐
-        │                        │                        │
- Service Layer          Repository Layer          Agent Layer
-        │                        │                        │
-        └────────────────────────┼────────────────────────┘
-                                 │
-                         PostgreSQL + pgvector
-                                 │
-                    Redis • OpenTelemetry • Loki
-```
-
-The backend follows a layered architecture where API routes remain thin, business logic lives inside services, persistence is isolated within repositories, and infrastructure concerns remain independent from application logic.
-
----
-
-## Repository Structure
+## Repository layout
 
 ```
 opspilot-ai/
-
-├── backend/
-│   ├── alembic/
+├── backend/                  FastAPI + LangGraph investigation pipeline
+│   ├── alembic/                migrations (env.py wired to Settings + async engine)
 │   └── src/opspilot/
-│       ├── api/
-│       ├── core/
-│       ├── db/
-│       ├── domain/
-│       ├── repositories/
-│       ├── schemas/
-│       ├── services/
-│       └── agents/
-│
-├── frontend/
-│
-├── toy-services/
-│   ├── user-service/
-│   ├── order-service/
-│   ├── notification-service/
-│   └── recommendation-service/
-│
+│       ├── api/                 versioned route layer (api/v1/...)
+│       ├── core/                 config, logging, middleware, error handling, pagination
+│       ├── db/                   SQLAlchemy engine/session, declarative Base, Redis client
+│       ├── domain/models/         ORM models — the Phase 2 schema as SQLAlchemy classes
+│       ├── schemas/               shared Pydantic response/error/pagination models
+│       ├── services/              business logic — Organization/User/Project/Service Registry
+│       ├── repositories/          the only layer that speaks SQLAlchemy directly
+│       └── agents/                LangGraph nodes, state, checkpointing (placeholder until Agent Intelligence)
+├── frontend/                  Next.js dashboard
+├── toy-services/            4 independent FastAPI services (Phase 1 §2) — see "Toy Microservice Ecosystem" below
+│   ├── user-service/           profiles, account status, preferences
+│   ├── order-service/          orders — calls user-service + notification-service for real
+│   ├── notification-service/   fake email/SMS via an in-process queue + worker
+│   └── recommendation-service/ deterministic recommendations, no ML
 ├── infra/
-│   ├── observability/
-│   └── terraform/
-│
-├── docs/
-│
-├── scripts/
-│
-├── tests/
-│
-└── docker-compose.yml
+│   ├── observability/         Prometheus, Loki, OTel Collector, Grafana config
+│   └── terraform/              reserved for v2 AWS deployment
+├── docs/architecture/        every design-phase doc, in order
+├── scripts/                  dev scripts (wait-for-postgres, db seeding)
+├── tests/integration/        cross-service / end-to-end tests
+└── docker-compose.yml        the entire local stack, one command
 ```
 
----
+## Toy Microservice Ecosystem
 
-## Tech Stack
+Four independently deployable FastAPI services that generate real,
+correlatable traffic and failures for future observability/agent work to
+investigate (Phase 1, Section 2) — not a second CRUD demo. Each has its
+own `pyproject.toml`, Dockerfile, in-memory fake data, structured
+(structlog) logging, request-ID middleware, a consistent JSON error
+envelope, and a `/__chaos/inject` fault-injection endpoint.
 
-| Category | Technologies |
-|-----------|--------------|
-| Backend | FastAPI, Python 3.13 |
-| Database | PostgreSQL, SQLAlchemy, Alembic |
-| Vector Storage | pgvector |
-| AI Framework | LangGraph |
-| Authentication | JWT |
-| Caching | Redis |
-| Observability | Prometheus, Grafana, Loki, OpenTelemetry |
-| Frontend | Next.js |
-| Development | Docker Compose, uv |
-| Quality | Ruff, mypy, pytest |
+| Service | Port | Responsibilities |
+|---|---|---|
+| `user-service` | 8001 | User profile lookup, account status, preferences (get/update) |
+| `order-service` | 8002 | Order creation, lookup, history — **calls user-service and notification-service over real HTTP** |
+| `notification-service` | 8003 | Fake email/SMS "delivery" via an in-process async queue + background worker, delivery status lookup |
+| `recommendation-service` | 8004 | Deterministic product recommendations (no ML/LLM) + interaction history |
 
----
+**Service communication:** `order-service` is the one service that calls
+its siblings for real — it calls `user-service` to validate the user
+exists before creating an order (a 404 there becomes a 404 on the order),
+and best-effort calls `notification-service` to send a confirmation (a
+failure there is logged, not fatal — the order still succeeds). This is
+what makes a fault injected into `user-service` or `notification-service`
+show up as a *real, correlatable* problem in `order-service`, instead of
+a scripted one. Every service also resolves its siblings by Docker
+Compose hostname (`http://user-service:8001`, etc. — see `.env.example`),
+the same mechanism a real service mesh would use.
 
-## Getting Started
-
-### Prerequisites
-
-- Docker
-- Docker Compose
-- Python 3.13+
-- Node.js 20+
-- uv
-
-Clone the repository.
+**Fault injection** (local development only, guarded by `CHAOS_MODE`):
 
 ```bash
-git clone https://github.com/<your-username>/opspilot-ai.git
-
-cd opspilot-ai
+curl -X POST http://localhost:8002/__chaos/inject \
+  -H "Content-Type: application/json" \
+  -d '{"fault_type": "latency", "latency_ms": 2000, "duration_seconds": 60}'
 ```
 
-Create the environment file.
+Supported `fault_type` values: `latency` (adds delay), `http_500` (fails
+every request), `timeout` (hangs before responding), `random_failure`
+(fails a configurable fraction of requests). `GET /__chaos/status` shows
+what's currently active; `DELETE /__chaos/inject` clears it early. Health
+checks and the chaos endpoints themselves are always exempt, so a fault
+can never make a service look permanently dead or make itself
+un-clearable.
+
+## Database migrations
+
+The schema lives as SQLAlchemy models under `backend/src/opspilot/domain/models/`
+and as Alembic migrations under `backend/alembic/versions/`. With Postgres
+running (`make up`, or just the `postgres` service):
 
 ```bash
-cp .env.example .env
+make migrate           # apply all migrations
+make migrate-history   # see what's applied
+make migrate-down      # roll back one step
 ```
 
-Install dependencies.
+## Getting started
+
+Requires: Docker + Docker Compose, [uv](https://docs.astral.sh/uv/), Node 20+.
 
 ```bash
-make install
+cp .env.example .env          # fill in real values (JWT secret, etc.)
+make install                  # uv sync + npm install
+make pre-commit-install       # git hooks: ruff, mypy, basic hygiene
+make up                       # docker compose up --build — the whole stack
 ```
 
-Start the complete development environment.
+Once running:
+- Backend health check: http://localhost:8000/api/v1/health
+- Toy services: user (8001), order (8002), notification (8003), recommendation (8004) — each has `/health` and `/docs`
+- Frontend: http://localhost:3001
+- Grafana: http://localhost:3000 (anonymous admin access, local only)
+- Prometheus: http://localhost:9090
 
 ```bash
-make up
+make lint         # ruff check
+make format       # ruff format
+make typecheck    # mypy --strict
+make test         # pytest
 ```
 
-Available services:
+Run `make help` for the full command list.
 
-| Service | URL |
-|---------|-----|
-| Backend API | http://localhost:8000 |
-| API Documentation | http://localhost:8000/docs |
-| Frontend | http://localhost:3001 |
-| Grafana | http://localhost:3000 |
-| Prometheus | http://localhost:9090 |
+## Development Phases
 
----
+This project is built one phase at a time, never as a single code dump —
+see the design-phase docs for why. Each phase leaves the repository
+runnable, tested, and commit-able before the next one starts.
 
-## Development
+- Foundation ✅ — monorepo skeleton, tooling, middleware, error handling, pagination, Alembic wiring, Redis client, LangGraph placeholder
+- Data Layer ✅ — Phase 2 schema as SQLAlchemy models, first migration, repository layer
+- Platform Services ✅ — Organization/User/Project/Service Registry CRUD, service layer, DI
+- Authentication 🚧 — login + JWT issuance + refresh done; `get_current_user`, RBAC enforcement, sessions, logout still pending *(paused)*
+- **Toy Microservice Ecosystem** ✅ — user/order/notification/recommendation services, cross-service calls, fault injection *(current)*
+- Observability — OTel instrumentation in every service
+- Agent Intelligence — LangGraph agents + checkpointing (Phase 4)
+- Frontend — the actual incident dashboard
+- Cloud Deployment — Terraform, AWS validation (v2, reserved)
 
-Useful commands:
+## Why these tools
 
-```bash
-make lint
-
-make format
-
-make typecheck
-
-make test
-
-make migrate
-
-make migrate-history
-
-make migrate-down
-```
-
-Run
-
-```bash
-make help
-```
-
-to view the complete list of available commands.
-
----
-
-## Development Roadmap
-
-| Phase | Status |
-|--------|--------|
-| Foundation | Complete |
-| Data Layer | Complete |
-| Platform Services | Complete |
-| Authentication | Complete |
-| Toy Microservice Ecosystem | In Progress |
-| Observability | Planned |
-| Agent Intelligence | Planned |
-| Frontend Dashboard | Planned |
-| Cloud Deployment | Planned |
-
----
-
-## Design Principles
-
-OpsPilot AI is built using production engineering practices rather than as a collection of isolated features.
-
-The project emphasizes:
-
-- Layered architecture
-- Separation of concerns
-- Strong typing
-- Dependency injection
-- Repository pattern
-- Incremental database migrations
-- Structured logging
-- Automated testing
-- Reproducible local development
-- Modular AI agent orchestration
-
-Each development phase produces a working system that is independently testable before introducing the next layer of functionality.
-
----
-
-## Architecture Documentation
-
-Every major design decision is documented before implementation.
-
-Available design documents:
-
-- Phase 0 — Product Design
-- Phase 1 — System Architecture
-- Phase 2 — Database Schema
-- Phase 3 — API Contracts
-- Phase 4 — LangGraph Checkpointing
-
-These documents describe the reasoning, trade-offs, and implementation approach behind each stage of the project.
-
----
-
-## Project Vision
-
-The long-term objective of OpsPilot AI is to build an AI-assisted incident response platform capable of:
-
-- Monitoring distributed services
-- Collecting logs, traces, and metrics
-- Coordinating multiple investigation agents
-- Identifying probable root causes
-- Generating structured incident reports
-- Assisting engineers throughout the incident lifecycle
-
-The project is intended as an exploration of agentic workflows applied to real-world backend and cloud engineering problems.
-
----
-
-## License
-
-MIT License
+- **uv, not pip/poetry**: single lockfile across a multi-package monorepo (backend + 4 toy services), fast enough that CI and local dev loops don't wait on it.
+- **Ruff, not flake8+black+isort**: one tool, one config, does what three used to.
+- **Strict mypy**: a project meant to demonstrate production discipline should have a type checker that's actually enforcing something.
+- **structlog**: structured logs from day one — required for the `agent_runs`-style observability this whole product is about (see Phase 1 §5.4/§10).
+- **Make, not Taskfile**: see the comment at the top of the `Makefile` — revisit if the task graph outgrows it.

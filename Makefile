@@ -28,11 +28,19 @@ lint: ## Run ruff lint across the whole monorepo
 format: ## Auto-format all Python code with ruff
 	uv run ruff format .
 
-typecheck: ## Run mypy in strict mode against the backend
+typecheck: ## Run mypy in strict mode against the backend and all toy services
 	uv run mypy --config-file=mypy.ini backend/src
+	@for svc in user-service order-service notification-service recommendation-service; do \
+		echo "--- mypy: toy-services/$$svc ---"; \
+		uv run mypy --config-file=mypy.ini toy-services/$$svc/src || exit 1; \
+	done
 
-test: ## Run backend unit + integration tests
+test: ## Run backend + toy service tests
 	uv run pytest backend/tests -v
+	@for svc in user-service order-service notification-service recommendation-service; do \
+		echo "--- pytest: toy-services/$$svc ---"; \
+		uv run pytest toy-services/$$svc/tests -v || exit 1; \
+	done
 
 test-cov: ## Run tests with coverage report
 	uv run pytest backend/tests --cov=opspilot --cov-report=term-missing

@@ -68,8 +68,10 @@ services:
     ports:
       - "8002:8002"
     depends_on:
-      - user-service
-      - notification-service
+      user-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
 
   notification-service:
     build:

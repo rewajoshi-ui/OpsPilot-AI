@@ -1,41 +1,52 @@
-# ==========================
-# Environment
-# ==========================
+# --- Secrets / local config ---
 .env
-**/.env
+.env.local
+*.env
+!.env.example
 
-# ==========================
-# Python
-# ==========================
+# --- Python ---
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-
-# Virtual environments
+*$py.class
 .venv/
 venv/
-
-# Coverage
-.coverage
+.uv/
+uv.lock.tmp
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
 htmlcov/
+.coverage
+.coverage.*
 
-# Logs
-*.log
+# --- Node / Next.js frontend ---
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env*.local
+frontend/next-env.d.ts
+npm-debug.log*
 
-# VS Code
+# --- Docker / data volumes ---
+**/pgdata/
+**/redis-data/
+**/loki-data/
+**/grafana-data/
+
+# --- IDE / OS ---
 .vscode/
-
-# OS files
+.idea/
 .DS_Store
 Thumbs.db
 
-# Node
-node_modules/
+# --- Terraform (Phase 9+ / v2) ---
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.backup
+infra/terraform/.terraform.lock.hcl
 
-# Build
+# --- Misc build output ---
 dist/
 build/
+*.log
