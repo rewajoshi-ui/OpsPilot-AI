@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from sqlalchemy.pool import NullPool
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -25,6 +26,7 @@ os.environ.setdefault("ENVIRONMENT", "ci")
 from opspilot.core.config import get_settings  # noqa: E402
 from opspilot.db.base import Base  # noqa: E402
 from opspilot.db.session import get_db_session  # noqa: E402
+from opspilot.api.v1.permissions import authorize_management  # noqa: E402
 from opspilot.main import create_app  # noqa: E402  (must follow env setup above)
 
 # Importing this populates Base.metadata with every table (see
@@ -70,7 +72,7 @@ async def db_engine() -> AsyncIterator[AsyncEngine]:
     `db_session`) is skipped with a clear reason rather than failing with
     a raw connection traceback.
     """
-    engine = create_async_engine(get_settings().database_url)
+    engine = create_async_engine(get_settings().database_url, poolclass=NullPool)
 
     try:
         async with engine.begin() as conn:
@@ -131,7 +133,11 @@ async def db_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     endpoint that reads or writes the database.
     """
     app = create_app()
-    app.dependency_overrides[get_db_session] = lambda: session_override(db_session)
+    async def override() -> AsyncIterator[AsyncSession]:
+        yield db_session
+    app.dependency_overrides[get_db_session] = override
+    # Legacy CRUD contract tests isolate business handlers; auth tests use strict_client.
+    app.dependency_overrides[authorize_management] = lambda: None
 
     # See `client` fixture above for why raise_app_exceptions=False.
     transport = ASGITransport(app=app, raise_app_exceptions=False)

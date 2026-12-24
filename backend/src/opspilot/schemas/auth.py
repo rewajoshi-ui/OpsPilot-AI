@@ -5,6 +5,8 @@ no separate token/session schemas beyond what's here — no session record
 exists yet (that's a later Authentication milestone).
 """
 
+import uuid
+
 from pydantic import BaseModel, EmailStr
 
 from opspilot.schemas.user import UserRead
@@ -13,6 +15,7 @@ from opspilot.schemas.user import UserRead
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+    org_id: uuid.UUID | None = None
 
 
 class LoginResponse(BaseModel):

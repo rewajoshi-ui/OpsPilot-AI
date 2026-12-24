@@ -16,7 +16,7 @@ from opspilot.domain.models.user import User
 from opspilot.repositories.base import BaseRepository, SoftDeleteRepositoryMixin
 
 
-class UserRepository(BaseRepository[User], SoftDeleteRepositoryMixin[User]):
+class UserRepository(SoftDeleteRepositoryMixin[User], BaseRepository[User]):
     model = User
 
     async def get_by_email(self, *, org_id: uuid.UUID, email: str) -> User | None:
@@ -45,10 +45,11 @@ class UserRepository(BaseRepository[User], SoftDeleteRepositoryMixin[User]):
             select(User)
             .where(User.email == email, User.deleted_at.is_(None))
             .order_by(User.created_at)
-            .limit(1)
+            .limit(2)
         )
         result = await self._session.execute(stmt)
-        return result.scalar_one_or_none()
+        matches = list(result.scalars().all())
+        return matches[0] if len(matches) == 1 else None
 
     async def list_by_org_paginated(
         self,

@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 
 from opspilot.api.v1.dependencies import get_organization_service
+from opspilot.api.v1.permissions import ManagementUser
 from opspilot.schemas.organization import OrganizationCreate, OrganizationRead, OrganizationUpdate
 from opspilot.services.organization_service import OrganizationService
 
@@ -21,8 +22,8 @@ async def create_organization(data: OrganizationCreate, service: OrgService) -> 
 
 
 @router.get("", response_model=list[OrganizationRead])
-async def list_organizations(service: OrgService) -> list[OrganizationRead]:
-    organizations = await service.list_all()
+async def list_organizations(service: OrgService, user: ManagementUser) -> list[OrganizationRead]:
+    organizations = await service.list_all() if user is None else [await service.get(user.org_id)]
     return [OrganizationRead.model_validate(org) for org in organizations]
 
 

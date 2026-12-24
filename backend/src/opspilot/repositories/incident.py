@@ -17,7 +17,7 @@ from opspilot.domain.models.incident import Incident
 from opspilot.repositories.base import BaseRepository, SoftDeleteRepositoryMixin
 
 
-class IncidentRepository(BaseRepository[Incident], SoftDeleteRepositoryMixin[Incident]):
+class IncidentRepository(SoftDeleteRepositoryMixin[Incident], BaseRepository[Incident]):
     model = Incident
 
     async def list_by_service_paginated(

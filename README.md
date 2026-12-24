@@ -28,10 +28,8 @@ for tested results, safety limits, and exactly what is still unfinished.
 
 ## Status
 
-🚧 **Original platform authentication incomplete; toy services implemented; local incident-review lab operational.**
-`POST /api/v1/auth/login` issues JWTs and `POST /api/v1/auth/refresh`
-rotates them, but `get_current_user`, RBAC enforcement, sessions, and
-logout are still pending — picked back up after this milestone. All four
+🚧 **Original platform auth milestone implemented; toy services and local incident-review lab operational.**
+The original FastAPI backend now supports SQL-backed login, single-use refresh rotation, `/auth/me`, logout, current DB-role checks, and tenant-scoped management routes. Authentication still needs production hardening (rate limits, password reset/MFA, operational security review). The local lab is separate and is not authenticated. All four
 toy services (Section below) are implemented with real business logic,
 structured logging, request IDs, and fault injection.
 
@@ -151,6 +149,15 @@ make pre-commit-install       # git hooks: ruff, mypy, basic hygiene
 make up                       # docker compose up --build — the whole stack
 ```
 
+The API no longer permits unauthenticated organization provisioning. After migration, create a local organization and administrator with the operator-only CLI (password prompted securely, never a command argument):
+
+```bash
+cd backend
+uv run python -m opspilot.bootstrap --org "Demo Company" --email admin@example.com
+```
+
+Use `/api/v1/auth/login` with your email, password and optional organization UUID, then send the access token as `Authorization: Bearer <token>`. If an email belongs to multiple organizations, `org_id` is required. See [auth verification and limitations](docs/AUTH-MILESTONE.md).
+
 Once running:
 - Backend health check: http://localhost:8000/api/v1/health
 - Toy services: user (8001), order (8002), notification (8003), recommendation (8004) — each has `/health` and `/docs`
@@ -176,7 +183,7 @@ runnable, tested, and commit-able before the next one starts.
 - Foundation ✅ — monorepo skeleton, tooling, middleware, error handling, pagination, Alembic wiring, Redis client, LangGraph placeholder
 - Data Layer ✅ — Phase 2 schema as SQLAlchemy models, first migration, repository layer
 - Platform Services ✅ — Organization/User/Project/Service Registry CRUD, service layer, DI
-- Authentication 🚧 — login + JWT issuance + refresh done; `get_current_user`, RBAC enforcement, sessions, logout still pending *(paused)*
+- Authentication ✅ (local milestone) — persisted sessions, login/refresh/me/logout and admin/engineer tenant-scoped management RBAC; no production hardening claim
 - **Toy Microservice Ecosystem** ✅ — user/order/notification/recommendation services, cross-service calls, fault injection *(current)*
 - **Local incident-review lab** ✅ — real local HTTP fault tests, LangGraph ranking, human review, report export (bounded demo)
 - Observability — OTel instrumentation in every service
