@@ -16,7 +16,7 @@ class IncidentCreate(BaseModel):
 
 class InvestigationStart(BaseModel):
     scenario: Literal[
-        "user-outage", "checkout-outage", "notification-outage", "healthy", "uncertain"
+        "user-outage", "checkout-outage", "notification-outage", "healthy", "uncertain", "live"
     ]
 
 

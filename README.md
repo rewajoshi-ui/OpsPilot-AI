@@ -29,7 +29,7 @@ for tested results, safety limits, and exactly what is still unfinished.
 ## Status
 
 🚧 **Original platform auth milestone implemented; toy services and local incident-review lab operational.**
-The original FastAPI backend now supports SQL-backed login, single-use refresh rotation, `/auth/me`, logout, current DB-role checks, tenant-scoped management routes, and a persisted incident-review API. An integrated browser console at `/incident-console` reads and writes the actual API. Authentication still needs production hardening (rate limits, password reset/MFA, operational security review). The local lab is separate and is not authenticated. All four
+The original FastAPI backend now supports SQL-backed login, single-use refresh rotation, `/auth/me`, logout, current DB-role checks, tenant-scoped management routes, a persisted incident-review API, local HTTP probe capture and tenant-scoped pgvector history search. An integrated browser console at `/incident-console` reads and writes the actual API. Authentication still needs production hardening (rate limits, password reset/MFA, operational security review). The local lab is separate and is not authenticated. All four
 toy services (Section below) are implemented with real business logic,
 structured logging, request IDs, and fault injection.
 
@@ -186,6 +186,7 @@ runnable, tested, and commit-able before the next one starts.
 - Authentication ✅ (local milestone) — persisted sessions, login/refresh/me/logout and admin/engineer tenant-scoped management RBAC; no production hardening claim
 - **Toy Microservice Ecosystem** ✅ — user/order/notification/recommendation services, cross-service calls, fault injection *(current)*
 - **Persisted incident API and authenticated console** ✅ — tenant-scoped synthetic evidence, memory replay or real PostgreSQL checkpoints, human review and SQL report (local milestone)
+- **Historical similarity + live local probes** ✅ — deterministic hashed-token pgvector retrieval and admin-only local HTTP evidence capture
 - **Local incident-review lab** ✅ — real local HTTP fault tests, LangGraph ranking, human review, report export (bounded demo)
 - Observability — OTel instrumentation in every service
 - Agent Intelligence — LangGraph agents + checkpointing (Phase 4)

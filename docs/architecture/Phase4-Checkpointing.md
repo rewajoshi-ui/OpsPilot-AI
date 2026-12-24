@@ -26,7 +26,7 @@ class InvestigationState(TypedDict):
     report_draft: str | None
     retries: dict[str, int]
     human_decision: Literal["pending", "confirmed", "rejected"] | None
-    rejected_hypothesis_ids: list[str]   # accumulates across resumes, informs re-planning
+    rejected_hypothesis_ids: list[str]  # accumulates across resumes, informs re-planning
 ```
 
 ## 4. Updated API Contract

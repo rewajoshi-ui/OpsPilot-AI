@@ -99,3 +99,21 @@ async def test_persisted_investigation_and_restart(
         persisted = (await client.get(url, headers=headers)).json()
         assert persisted["report"]["review_note"] == "correlated"
         assert any(e["event_type"] == "hypothesis_confirmed" for e in persisted["timeline"])
+        match = await client.get(
+            "/api/v1/incidents/history/search",
+            headers=headers,
+            params={"q": "checkout user dependency"},
+        )
+        assert match.status_code == 200, match.text
+        assert match.json()["method"] == "hashed-token-cosine"
+        assert match.json()["matches"][0]["incident_id"] == iid
+        other_match = await client.get(
+            "/api/v1/incidents/history/search",
+            headers=cross,
+            params={"q": "checkout user dependency"},
+        )
+        assert other_match.json()["matches"] == []
+        unrelated = await client.get(
+            "/api/v1/incidents/history/search", headers=headers, params={"q": "qzxmxyzzy"}
+        )
+        assert unrelated.json()["matches"] == []

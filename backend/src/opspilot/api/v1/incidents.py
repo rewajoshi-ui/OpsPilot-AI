@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 
 from opspilot.api.v1.dependencies import DbSession
 from opspilot.api.v1.permissions import CurrentUser
@@ -26,6 +26,21 @@ router = APIRouter(prefix="/incidents", tags=["incidents"])
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create(data: IncidentCreate, user: CurrentUser, service: Service) -> dict[str, Any]:
     return await service.create(user, data)
+
+
+@router.get("/capabilities")
+async def capabilities(user: CurrentUser, service: Service) -> dict[str, bool]:
+    return service.capabilities(user)
+
+
+@router.get("/history/search")
+async def search(
+    user: CurrentUser,
+    service: Service,
+    q: Annotated[str, Query(min_length=1, max_length=200)],
+    limit: Annotated[int, Query(ge=1, le=10)] = 5,
+) -> dict[str, Any]:
+    return await service.history(user, q, limit)
 
 
 @router.get("/{incident_id}")

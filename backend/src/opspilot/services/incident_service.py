@@ -4,18 +4,27 @@ The graph supports real PostgreSQL checkpoints or deterministic replay of stored
 inputs in memory mode. Incident evidence and draft reports persist separately.
 """
 
+import asyncio
 import json
 import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 from langgraph.types import Command
 
 from opspilot.agents.graph import graph_session
-from opspilot.agents.observations import fixture
-from opspilot.core.config import CheckpointBackend, Settings
-from opspilot.core.exceptions import ConflictError, NotFoundError, ValidationAppError
-from opspilot.domain.models.enums import IncidentEventType, IncidentStatus, ReportStatus
+from opspilot.agents.history import token_vector
+from opspilot.agents.observations import fixture, probe_configured
+from opspilot.core.config import CheckpointBackend, Environment, Settings
+from opspilot.core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationAppError,
+)
+from opspilot.domain.models.embedding import Embedding
+from opspilot.domain.models.enums import IncidentEventType, IncidentStatus, ReportStatus, UserRole
 from opspilot.domain.models.incident import Incident, IncidentEvent
 from opspilot.domain.models.report import Report
 from opspilot.domain.models.user import User
@@ -89,6 +98,31 @@ class IncidentService:
     async def get(self, user: User, incident_id: uuid.UUID) -> dict[str, Any]:
         return await self._view(await self._get(incident_id, user))
 
+    async def history(self, user: User, query: str, limit: int) -> dict[str, Any]:
+        vector = token_vector(query)
+        if not any(vector):
+            raise ValidationAppError("Search requires at least one alphanumeric token.")
+        matches = await self._incidents.similar(user.org_id, vector, limit)
+        return {
+            "method": "hashed-token-cosine",
+            "matches": [
+                {
+                    "incident_id": str(i.id),
+                    "title": i.title,
+                    "score": round(1.0 - dist, 4),
+                    "source_text": e.source_text,
+                }
+                for i, e, dist in matches
+            ],
+        }
+
+    def capabilities(self, user: User) -> dict[str, bool]:
+        return {
+            "live_enabled": self._settings.environment == Environment.LOCAL
+            and self._settings.chaos_mode
+            and user.role == UserRole.ADMIN
+        }
+
     async def investigate(
         self, user: User, incident_id: uuid.UUID, scenario: str
     ) -> dict[str, Any]:
@@ -98,11 +132,26 @@ class IncidentService:
             e.event_type == IncidentEventType.AGENT_STARTED for e in events
         ):
             raise ConflictError("Investigation already started.")
-        inputs = {
-            "scenario": scenario,
-            "source": "synthetic_fixture",
-            "observations": fixture(scenario),
-        }
+        if scenario == "live":
+            if not self.capabilities(user)["live_enabled"]:
+                raise ForbiddenError("Live probes require local chaos mode and administrator role.")
+            try:
+                observations = await asyncio.to_thread(
+                    probe_configured,
+                    {
+                        "user-service": self._settings.user_service_url,
+                        "order-service": self._settings.order_service_url,
+                        "notification-service": self._settings.notification_service_url,
+                    },
+                )
+            except (ValueError, httpx.RequestError) as exc:
+                raise ValidationAppError(
+                    "Local toy services are unavailable or not recognized."
+                ) from exc
+            source = "local_http_probe"
+        else:
+            source, observations = "synthetic_fixture", fixture(scenario)
+        inputs = {"scenario": scenario, "source": source, "observations": observations}
         # A unique checkpoint ID is persisted only if the incident transaction completes.
         thread_id = str(uuid.uuid4())
         config = {"configurable": {"thread_id": thread_id}}
@@ -214,6 +263,12 @@ class IncidentService:
                 status=ReportStatus.DRAFT,
             )
         )
+        if data.decision == "confirmed":
+            report = result["report"]
+            text = " ".join([incident.title, report["summary"], *report["observed_failures"]])
+            self._incidents.add_embedding(
+                Embedding(incident_id=incident.id, embedding=token_vector(text), source_text=text)
+            )
         # Confirming a probable cause is not proof the underlying service has recovered.
         incident.status = (
             IncidentStatus.INVESTIGATING if data.decision == "confirmed" else IncidentStatus.OPEN

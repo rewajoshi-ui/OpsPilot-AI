@@ -99,7 +99,7 @@ def main() -> None:
                 page.fill("#password", password)
                 page.click("#login button")
                 page.locator("#message").filter(has_text="Signed in.").wait_for()
-                page.locator("#service option").first.wait_for()
+                page.locator("#service option").first.wait_for(state="attached")
 
             sign_in()
             page.fill("#title", "Checkout dependency fault")
@@ -123,6 +123,10 @@ def main() -> None:
                 page.click("#export")
             with Path(dl.value.path()).open() as f:
                 assert json.load(f)["report"]["status"] == "confirmed"
+            page.fill("#historyQuery", "checkout dependency")
+            page.click("#search")
+            page.locator("#message").filter(has_text="History search complete").wait_for()
+            assert "Checkout dependency fault" in page.locator("#historyResults").inner_text()
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.click("#logout")

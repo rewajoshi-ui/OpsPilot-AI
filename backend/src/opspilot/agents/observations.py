@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -71,26 +72,48 @@ def probe_local(ports: dict[str, int] | None = None) -> list[Evidence]:
     Uses an actual synthetic order and fake notification. Rejects unexpected health
     identity before exercising business endpoints. No fault-injection is done here.
     """
-    observations: list[Evidence] = []
     actual_ports = ports or {service: port for service, _, _, port, _ in ENDPOINTS}
+    return probe_configured(
+        {service: f"http://127.0.0.1:{port}" for service, port in actual_ports.items()}
+    )
+
+
+def probe_configured(urls: dict[str, str]) -> list[Evidence]:
+    """Only exact localhost or named Compose toy services, with health identity checks."""
+    expected = {service for service, _, _, _, _ in ENDPOINTS}
+    if set(urls) != expected:
+        raise ValueError("All three local toy services must be configured.")
+    for service, url in urls.items():
+        parsed = urlsplit(url)
+        if (
+            parsed.scheme != "http"
+            or parsed.hostname not in {"localhost", "127.0.0.1", service}
+            or not parsed.port
+            or parsed.username
+            or parsed.password
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError(
+                "Only configured localhost or named toy service origins are permitted."
+            )
+    urls = {service: url.rstrip("/") for service, url in urls.items()}
+    observations: list[Evidence] = []
     with httpx.Client(timeout=8, follow_redirects=False, trust_env=False) as client:
         # Verify the exact toy-service identities first.
         for service, _, _, _, _ in ENDPOINTS:
-            port = actual_ports[service]
-            health = client.get(f"http://127.0.0.1:{port}/health")
+            health = client.get(urls[service] + "/health")
             if health.status_code != 200 or health.json().get("service") != service:
-                raise ValueError(
-                    f"Unexpected health identity at localhost:{port}: expected {service}"
-                )
+                raise ValueError(f"Unexpected local toy service identity: expected {service}")
         for i, (service, method, path, _port, payload) in enumerate(ENDPOINTS):
-            port = actual_ports[service]
             start = time.perf_counter()
             request_id = "opspilot-" + uuid.uuid4().hex[:12]
             status, error_code = None, ""
             try:
                 response = client.request(
                     method,
-                    f"http://127.0.0.1:{port}{path}",
+                    urls[service] + path,
                     json=payload,
                     headers={"X-Request-ID": request_id},
                 )
