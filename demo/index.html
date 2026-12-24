@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpsPilot · Incident Lab</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#dfe9f4;background:#08111c;--panel:#101f30;--line:#26384d;--muted:#a4b5c9;--accent:#73e7ca}
+*{box-sizing:border-box}body{margin:0}header{display:flex;align-items:center;justify-content:space-between;padding:18px 5vw;border-bottom:1px solid var(--line)}h1,h2,h3,p{margin-top:0}header h1{font-size:1.15rem;margin:0}header span{color:var(--accent)}.shell{max-width:1120px;margin:auto;padding:35px 24px 60px}.overline{color:var(--accent);font-size:.72rem;text-transform:uppercase;letter-spacing:2px}.hero{margin-bottom:24px}h2{font-size:2.3rem;letter-spacing:-.06rem;margin-bottom:8px}.hero p{max-width:760px;color:var(--muted);line-height:1.6}.panel{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:20px;margin-bottom:16px}.flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}label{color:var(--muted)}select,button,textarea{font:inherit;border-radius:7px;border:1px solid var(--line);padding:12px;background:#0b1726;color:#dfe9f4}select{flex:1;min-width:230px}button{cursor:pointer;border-color:#3b746f}button.primary{color:#082220;background:var(--accent);font-weight:750}button:disabled{opacity:.4;cursor:not-allowed}textarea{width:100%;resize:vertical}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.small{font-size:.85rem;color:var(--muted)}.stepgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:22px}.step{border:1px solid var(--line);border-radius:8px;padding:14px;color:var(--muted)}.step strong{display:block;color:#e7eef6}.complete{border-color:#356e67}.complete strong{color:var(--accent)}.active{border-color:#dbb465}.active strong{color:#f0d69f}.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}.tag{display:inline-block;padding:3px 7px;border-radius:5px;border:1px solid var(--line);font-size:.75rem}.bad{color:#ffaca6;border-color:#744a4a}.good{color:var(--accent);border-color:#356e67}.row{padding:13px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}.row p{margin:8px 0 0;line-height:1.45}.rank{padding:15px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}.rank input{accent-color:var(--accent);margin-right:8px}.rank h3{margin-bottom:6px;font-size:1.05rem}.rank p{margin-bottom:6px;line-height:1.5}.rank small{display:block;color:var(--muted)}#report{white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere}.notice{color:#f0d69f;border-left:3px solid #dbb465;padding-left:10px}.error{color:#ffaca6}code{font-size:.8rem;overflow-wrap:anywhere}.source{font-size:.8rem;color:var(--muted)}@media(max-width:760px){.grid{grid-template-columns:1fr}.stepgrid{grid-template-columns:1fr 1fr}.shell{padding:24px 14px}h2{font-size:1.8rem}.panel{padding:16px}.flex select,.flex button{width:100%}}
+</style>
+</head>
+<body>
+<header><h1>OpsPilot <span>AI</span></h1><span class="source">LOCAL INCIDENT LAB</span></header>
+<main class="shell">
+<section class="hero"><p class="overline">Evidence-driven incident response</p><h2>From failure to reviewed finding.</h2><p>Run a synthetic incident, correlate service responses, inspect ranked hypotheses, and explicitly confirm or reject a proposed cause before producing a draft postmortem. No model API key or automatic remediation.</p></section>
+<section class="panel">
+<label for="scenario">Choose incident scenario</label>
+<div class="flex" style="margin-top:8px"><select id="scenario"></select><button id="run" class="primary">Run investigation</button></div>
+<p id="source" class="small" style="margin:12px 0 0">Synthetic fixture mode. Live probe requires an opt-in local toy stack.</p><p id="message" role="status" style="margin:12px 0 0"></p>
+</section>
+<section class="stepgrid" aria-label="Investigation stages">
+<div id="planner" class="step"><strong>01 · Plan</strong>Define probes</div>
+<div id="evidence" class="step"><strong>02 · Evidence</strong>Preserve observations</div>
+<div id="rank" class="step"><strong>03 · Rank</strong>Rules + citations</div>
+<div id="review" class="step"><strong>04 · Human review</strong>Pause until reviewed</div>
+</section>
+<section class="grid">
+<div class="panel"><h3>Evidence ledger</h3><p class="small">Source, HTTP status and elapsed time. Request IDs identify individual probes, not linked distributed traces.</p><div id="evidence-list"><p class="small">Run an investigation to populate the ledger.</p></div></div>
+<div class="panel"><h3>Ranked hypotheses</h3><p class="small">Rule-based scores (not probabilities). A high score is not proof of root cause.</p><div id="hypotheses"></div>
+<div id="review-box" hidden><label for="note">Review note (optional)</label><textarea id="note" maxlength="250" rows="2" placeholder="What evidence supports your decision?"></textarea><div class="flex" style="margin-top:10px"><button class="primary" id="confirm">Confirm selected</button><button id="reject">Reject selected</button></div></div></div>
+</section>
+<section class="panel"><h3>Draft postmortem</h3><p id="report" class="small">Awaiting investigation and human review.</p><button id="export" disabled>Export investigation JSON</button></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let current=null, busy=false;
+function textEl(tag,text,cls=''){const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el}
+function message(text,error=false){$('message').textContent=text;$('message').className=error?'error':'small'}
+function lock(on){busy=on;for(const id of ['run','scenario','confirm','reject'])$(id).disabled=on}
+async function api(path,body){const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};const res=await fetch(path,options);if(!res.ok){let detail=await res.json().catch(()=>({detail:res.statusText}));throw new Error(typeof detail.detail==='string'?detail.detail:'Request failed: '+res.status)}return res.json()}
+function update(result){current=result;for(const id of ['planner','evidence','rank'])$(id).className='step complete';$('review').className='step '+(result.status==='review'?'active':'complete');$('source').textContent=result.source==='synthetic_fixture'?'Synthetic fixture — sample timings are fabricated.':'Local HTTP probe — elapsed times and responses measured from toy services.';
+const ledger=$('evidence-list');ledger.replaceChildren();
+for(const e of result.evidence){const row=textEl('div','','row');row.append(textEl('strong',e.id+' · '+e.service),textEl('span',' '+(e.status===null?'Transport failure':'HTTP '+e.status),e.status===null||e.status>=500?'tag bad':'tag good'),textEl('p',e.method+' '+e.path+' · '+e.latency_ms+' ms'),textEl('code',e.request_id+(e.error_code?' · '+e.error_code:'')));ledger.append(row)}
+const ranks=$('hypotheses');ranks.replaceChildren();
+for(const h of result.hypotheses){const item=textEl('div','','rank');const label=document.createElement('label'), radio=document.createElement('input');radio.type='radio';radio.name='hypothesis';radio.value=h.id;radio.checked=!ranks.children.length;radio.disabled=result.status!=='review';label.append(radio,textEl('strong',h.title+' · '+h.score+'/100'));item.append(label,textEl('p',h.explanation),textEl('small','Evidence: '+h.evidence_ids.join(', ')),textEl('small','Next: '+h.next_step));ranks.append(item)}
+if(!result.hypotheses.length)ranks.append(textEl('p','No supported failure hypothesis from these probes.','small'));
+$('review-box').hidden=result.status!=='review';
+if(result.report){const r=result.report;$('report').textContent='Status: '+r.status+'\n\n'+r.summary+'\n\nObserved failures: '+(r.observed_failures.join('; ')||'None in these probes')+'\nEvidence: '+r.evidence_ids.join(', ')+'\n\nReviewer note: '+(r.review_note||'None')+'\nRecommended next step: '+r.recommended_next_step+'\n\n'+r.limitations}
+else $('report').textContent='Awaiting review; no cause has been accepted and no remediation has been performed.';
+$('export').disabled=!result.report}
+$('scenario').addEventListener('change',()=>{$('source').textContent=$('scenario').value==='live'?'Live local probes create one synthetic order and fake notification; no real customer data.':'Synthetic fixture — no external calls.'});
+$('run').onclick=async()=>{if(busy)return;lock(true);message('Running investigation…');$('note').value='';try{update(await api('/api/investigate',{scenario:$('scenario').value}));message(current.status==='review'?'Investigation paused for human review.':'Completed: no supported failure hypothesis.')}catch(e){message(e.message,true)}finally{lock(false)}};
+async function review(decision){if(busy||!current)return;const selected=document.querySelector('input[name=hypothesis]:checked');if(!selected){message('Select a hypothesis.',true);return}lock(true);try{update(await api('/api/review',{run_id:current.run_id,decision,hypothesis_id:selected.value,note:$('note').value}));message('Draft postmortem created.')}catch(e){message(e.message,true)}finally{lock(false)}}
+$('confirm').onclick=()=>review('confirmed');$('reject').onclick=()=>review('rejected');
+$('export').onclick=()=>{if(!current?.report)return;const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'}));a.href=url;a.download='opspilot-investigation.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+async function init(){try{const data=await api('/api/scenarios');for(const s of data.fixtures){const option=textEl('option',s.title);option.value=s.id;$('scenario').append(option)}if(data.local_probe_enabled){const option=textEl('option','Live localhost toy service probes');option.value='live';$('scenario').append(option)}}catch(e){message(e.message,true);$('run').disabled=true}}
+init();
+</script>
+</body>
+</html>

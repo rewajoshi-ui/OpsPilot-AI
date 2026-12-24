@@ -12,9 +12,23 @@ self-hosted, or locally runnable via Docker Compose. See
 [`docs/architecture/Phase0-Product-Design.md`](docs/architecture/Phase0-Product-Design.md)
 for why, and the full design rationale below.
 
+## Working incident-review lab
+
+A runnable local milestone now demonstrates evidence-backed incident investigation with the actual toy-service HTTP dependency chain, deterministic LangGraph ranking, a human review checkpoint, and an interactive browser report. It is separate from the unfinished production-oriented backend and needs neither Docker nor paid APIs.
+
+```bash
+python -m pip install -r demo/requirements.txt
+python -m uvicorn demo.app:app --host 127.0.0.1 --port 8080
+```
+
+Open http://127.0.0.1:8080 for the labelled fixture dashboard, or run
+`python -m demo.live_lab --scenario user-outage --review` to inject and observe
+a real fault in isolated local toy-service processes. See [the lab documentation](demo/README.md)
+for tested results, safety limits, and exactly what is still unfinished.
+
 ## Status
 
-🚧 **Authentication paused mid-phase; Toy Microservice Ecosystem complete.**
+🚧 **Original platform authentication incomplete; toy services implemented; local incident-review lab operational.**
 `POST /api/v1/auth/login` issues JWTs and `POST /api/v1/auth/refresh`
 rotates them, but `get_current_user`, RBAC enforcement, sessions, and
 logout are still pending — picked back up after this milestone. All four
@@ -55,7 +69,8 @@ opspilot-ai/
 │       ├── services/              business logic — Organization/User/Project/Service Registry
 │       ├── repositories/          the only layer that speaks SQLAlchemy directly
 │       └── agents/                LangGraph nodes, state, checkpointing (placeholder until Agent Intelligence)
-├── frontend/                  Next.js dashboard
+├── demo/                      Runnable incident-review lab (FastAPI, LangGraph, browser UI)
+├── frontend/                  Next.js dashboard (original skeleton)
 ├── toy-services/            4 independent FastAPI services (Phase 1 §2) — see "Toy Microservice Ecosystem" below
 │   ├── user-service/           profiles, account status, preferences
 │   ├── order-service/          orders — calls user-service + notification-service for real
@@ -163,6 +178,7 @@ runnable, tested, and commit-able before the next one starts.
 - Platform Services ✅ — Organization/User/Project/Service Registry CRUD, service layer, DI
 - Authentication 🚧 — login + JWT issuance + refresh done; `get_current_user`, RBAC enforcement, sessions, logout still pending *(paused)*
 - **Toy Microservice Ecosystem** ✅ — user/order/notification/recommendation services, cross-service calls, fault injection *(current)*
+- **Local incident-review lab** ✅ — real local HTTP fault tests, LangGraph ranking, human review, report export (bounded demo)
 - Observability — OTel instrumentation in every service
 - Agent Intelligence — LangGraph agents + checkpointing (Phase 4)
 - Frontend — the actual incident dashboard
