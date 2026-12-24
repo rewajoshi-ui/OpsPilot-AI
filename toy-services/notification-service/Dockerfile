@@ -5,8 +5,8 @@ COPY pyproject.toml ./
 RUN uv venv /opt/venv
 ENV VIRTUAL_ENV=/opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
-RUN uv pip install -e .
 COPY src src
+RUN uv pip install .
 
 FROM python:3.12-slim AS runtime
 RUN groupadd --system app && useradd --system --gid app app

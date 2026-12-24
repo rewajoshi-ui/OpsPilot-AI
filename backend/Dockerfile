@@ -9,18 +9,15 @@ RUN pip install --no-cache-dir uv
 
 WORKDIR /app
 
-# Copy only dependency-defining files first so Docker's layer cache is
-# reused whenever application code changes but dependencies don't.
-COPY pyproject.toml ./
+# Copy package metadata and actual source before building the package.
 COPY backend/pyproject.toml backend/pyproject.toml
 
 RUN uv venv /opt/venv
 ENV VIRTUAL_ENV=/opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-RUN cd backend && uv pip install -e .
-
 COPY backend/src backend/src
+RUN uv pip install ./backend
 
 FROM python:3.12-slim AS runtime
 
