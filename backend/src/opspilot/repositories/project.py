@@ -14,7 +14,7 @@ from opspilot.domain.models.project import Project, Service
 from opspilot.repositories.base import BaseRepository, SoftDeleteRepositoryMixin
 
 
-class ProjectRepository(BaseRepository[Project], SoftDeleteRepositoryMixin[Project]):
+class ProjectRepository(SoftDeleteRepositoryMixin[Project], BaseRepository[Project]):
     model = Project
 
     async def list_by_org(self, org_id: uuid.UUID) -> list[Project]:
@@ -23,12 +23,10 @@ class ProjectRepository(BaseRepository[Project], SoftDeleteRepositoryMixin[Proje
         return list(result.scalars().all())
 
 
-class ServiceRepository(BaseRepository[Service], SoftDeleteRepositoryMixin[Service]):
+class ServiceRepository(SoftDeleteRepositoryMixin[Service], BaseRepository[Service]):
     model = Service
 
     async def list_by_project(self, project_id: uuid.UUID) -> list[Service]:
-        stmt = select(Service).where(
-            Service.project_id == project_id, Service.deleted_at.is_(None)
-        )
+        stmt = select(Service).where(Service.project_id == project_id, Service.deleted_at.is_(None))
         result = await self._session.execute(stmt)
         return list(result.scalars().all())

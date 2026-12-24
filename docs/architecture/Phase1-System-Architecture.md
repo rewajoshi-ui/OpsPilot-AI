@@ -77,12 +77,16 @@ This is a thin Python interface layer inside the backend, e.g.:
 ```python
 class TelemetryBackend(Protocol):
     async def get_logs(self, service: str, start: datetime, end: datetime) -> list[LogEntry]: ...
-    async def get_metrics(self, service: str, metric: str, start: datetime, end: datetime) -> list[MetricPoint]: ...
+    async def get_metrics(
+        self, service: str, metric: str, start: datetime, end: datetime
+    ) -> list[MetricPoint]: ...
     async def get_traces(self, trace_id: str) -> Trace: ...
+
 
 class LocalTelemetryBackend(TelemetryBackend):
     # queries Loki + Prometheus HTTP APIs directly
     ...
+
 
 class CloudWatchTelemetryBackend(TelemetryBackend):
     # future: boto3 calls to CloudWatch Logs Insights / GetMetricData
@@ -111,8 +115,10 @@ The shared graph state carries an **evidence bag** keyed by evidence type, not b
 ```python
 class InvestigationState(TypedDict):
     incident: IncidentContext
-    plan: list[EvidenceRequest]          # what to gather, from Planner
-    evidence: dict[str, EvidenceBundle]  # e.g. "logs", "metrics", "deploys", "github_commits" — extensible
+    plan: list[EvidenceRequest]  # what to gather, from Planner
+    evidence: dict[
+        str, EvidenceBundle
+    ]  # e.g. "logs", "metrics", "deploys", "github_commits" — extensible
     hypotheses: list[RootCauseHypothesis]
     report_draft: str | None
     retries: dict[str, int]

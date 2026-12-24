@@ -14,16 +14,15 @@ Two things worth noting for whoever touches this next:
 import asyncio
 from logging.config import fileConfig
 
+from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import AsyncEngine, async_engine_from_config
-
-from alembic import context
-from opspilot.core.config import get_settings
-from opspilot.db.base import Base
 
 # Importing the models package (not `db.base` alone) is what populates
 # Base.metadata with every table — required for autogenerate to see them.
 import opspilot.domain.models  # noqa: F401
+from opspilot.core.config import get_settings
+from opspilot.db.base import Base
 
 config = context.config
 

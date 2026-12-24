@@ -41,11 +41,19 @@ class TokenPayload(BaseModel):
     role: str
     exp: datetime
     type: TokenType
+    sid: uuid.UUID | None = None
+    jti: uuid.UUID | None = None
 
 
 def _create_token(
-    *, user_id: uuid.UUID, email: str, role: str, token_type: TokenType,
-    expires_delta: timedelta, settings: Settings,
+    *,
+    user_id: uuid.UUID,
+    email: str,
+    role: str,
+    token_type: TokenType,
+    expires_delta: timedelta,
+    settings: Settings,
+    session_id: uuid.UUID | None = None,
 ) -> str:
     expires_at = datetime.now(UTC) + expires_delta
     claims = {
@@ -54,11 +62,20 @@ def _create_token(
         "role": role,
         "exp": expires_at,
         "type": token_type.value,
+        "jti": str(uuid.uuid4()),
+        **({"sid": str(session_id)} if session_id else {}),
     }
     return jwt.encode(claims, settings.jwt_secret_key, algorithm=ALGORITHM)
 
 
-def create_access_token(*, user_id: uuid.UUID, email: str, role: str, settings: Settings) -> str:
+def create_access_token(
+    *,
+    user_id: uuid.UUID,
+    email: str,
+    role: str,
+    settings: Settings,
+    session_id: uuid.UUID | None = None,
+) -> str:
     return _create_token(
         user_id=user_id,
         email=email,
@@ -66,10 +83,18 @@ def create_access_token(*, user_id: uuid.UUID, email: str, role: str, settings: 
         token_type=TokenType.ACCESS,
         expires_delta=timedelta(minutes=settings.jwt_access_token_expire_minutes),
         settings=settings,
+        session_id=session_id,
     )
 
 
-def create_refresh_token(*, user_id: uuid.UUID, email: str, role: str, settings: Settings) -> str:
+def create_refresh_token(
+    *,
+    user_id: uuid.UUID,
+    email: str,
+    role: str,
+    settings: Settings,
+    session_id: uuid.UUID | None = None,
+) -> str:
     return _create_token(
         user_id=user_id,
         email=email,
@@ -77,6 +102,7 @@ def create_refresh_token(*, user_id: uuid.UUID, email: str, role: str, settings:
         token_type=TokenType.REFRESH,
         expires_delta=timedelta(days=settings.jwt_refresh_token_expire_days),
         settings=settings,
+        session_id=session_id,
     )
 
 

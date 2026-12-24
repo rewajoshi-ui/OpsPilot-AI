@@ -10,7 +10,6 @@ from collections.abc import AsyncIterator  # noqa: E402
 
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
-
 from user_service.main import create_app  # noqa: E402
 
 
@@ -116,7 +115,6 @@ async def test_chaos_disabled_when_chaos_mode_false() -> None:
     so this doesn't depend on (or fight) the cached global Settings.
     """
     from fastapi import FastAPI
-
     from user_service.chaos import build_chaos_router, register_chaos_exception_handler
     from user_service.config import Settings
     from user_service.errors import register_error_handlers

@@ -19,7 +19,7 @@ from collections.abc import AsyncIterator  # noqa: E402
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
-
+from order_service import orders  # noqa: E402
 from order_service.main import create_app  # noqa: E402
 
 
@@ -32,7 +32,10 @@ class _FakeUpstreamTransport(httpx.AsyncBaseTransport):
     """
 
     def __init__(
-        self, *, user_service_status: int = 200, notification_service_status: int = 202,
+        self,
+        *,
+        user_service_status: int = 200,
+        notification_service_status: int = 202,
         raise_connection_error_for: str | None = None,
     ) -> None:
         self._user_service_status = user_service_status
@@ -72,7 +75,9 @@ class _FakeUpstreamTransport(httpx.AsyncBaseTransport):
 
 
 @pytest.fixture
-async def client() -> AsyncIterator[AsyncClient]:
+async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[AsyncClient]:
+    # In-memory demo state must be fresh for each independent test.
+    monkeypatch.setattr(orders, "_ORDERS", {})
     app = create_app()
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as async_client:
@@ -133,9 +138,7 @@ async def test_create_order_for_unknown_user_returns_404(
 async def test_create_order_when_user_service_unreachable_returns_502(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _patch_upstream(
-        monkeypatch, _FakeUpstreamTransport(raise_connection_error_for="/users/")
-    )
+    _patch_upstream(monkeypatch, _FakeUpstreamTransport(raise_connection_error_for="/users/"))
 
     response = await client.post(
         "/orders", json={"user_id": "u1", "items": [{"product_id": "p1", "quantity": 1}]}
@@ -224,15 +227,11 @@ async def test_chaos_random_failure_is_probabilistic(client: AsyncClient) -> Non
     fail none — the two ends of the range are deterministic even though
     the fault type is called "random".
     """
-    await client.post(
-        "/__chaos/inject", json={"fault_type": "random_failure", "probability": 1.0}
-    )
+    await client.post("/__chaos/inject", json={"fault_type": "random_failure", "probability": 1.0})
     always_fails = await client.get("/orders/anything")
     assert always_fails.status_code == 500
 
-    await client.post(
-        "/__chaos/inject", json={"fault_type": "random_failure", "probability": 0.0}
-    )
+    await client.post("/__chaos/inject", json={"fault_type": "random_failure", "probability": 0.0})
     never_fails = await client.get("/orders/anything")
     assert never_fails.status_code == 404  # reaches the real handler, which 404s
 
@@ -240,9 +239,7 @@ async def test_chaos_random_failure_is_probabilistic(client: AsyncClient) -> Non
 
 
 async def test_chaos_timeout_delays_response(client: AsyncClient) -> None:
-    await client.post(
-        "/__chaos/inject", json={"fault_type": "timeout", "timeout_seconds": 1}
-    )
+    await client.post("/__chaos/inject", json={"fault_type": "timeout", "timeout_seconds": 1})
 
     start = time.monotonic()
     response = await client.get("/orders/anything")

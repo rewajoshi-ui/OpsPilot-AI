@@ -75,9 +75,7 @@ def register_error_handlers(app: FastAPI) -> None:
         first_error = exc.errors()[0] if exc.errors() else {}
         field = ".".join(str(p) for p in first_error.get("loc", []))
         message = (
-            f"{field}: {first_error.get('msg', 'invalid value')}"
-            if field
-            else "Invalid request."
+            f"{field}: {first_error.get('msg', 'invalid value')}" if field else "Invalid request."
         )
         log.info("validation_error", message=message, request_id=request_id)
         body = ErrorResponse(

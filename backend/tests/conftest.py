@@ -17,19 +17,21 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key")
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/test")
 os.environ.setdefault("ENVIRONMENT", "ci")
 
-from opspilot.core.config import get_settings  # noqa: E402
-from opspilot.db.base import Base  # noqa: E402
-from opspilot.db.session import get_db_session  # noqa: E402
-from opspilot.main import create_app  # noqa: E402  (must follow env setup above)
-
 # Importing this populates Base.metadata with every table (see
 # domain/models/__init__.py) — required before create_all can do anything.
 import opspilot.domain.models  # noqa: E402,F401
+from opspilot.agents.graph import graph_session  # noqa: E402
+from opspilot.api.v1.permissions import authorize_management  # noqa: E402
+from opspilot.core.config import CheckpointBackend, get_settings  # noqa: E402
+from opspilot.db.base import Base  # noqa: E402
+from opspilot.db.session import get_db_session  # noqa: E402
+from opspilot.main import create_app  # noqa: E402  (must follow env setup above)
 
 
 @pytest.fixture
@@ -70,12 +72,18 @@ async def db_engine() -> AsyncIterator[AsyncEngine]:
     `db_session`) is skipped with a clear reason rather than failing with
     a raw connection traceback.
     """
-    engine = create_async_engine(get_settings().database_url)
+    engine = create_async_engine(get_settings().database_url, poolclass=NullPool)
 
     try:
         async with engine.begin() as conn:
             await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
             await conn.run_sync(Base.metadata.create_all)
+        # Initialize durable checkpoint tables outside each test's rollback transaction.
+        pg_settings = get_settings().model_copy(
+            update={"checkpoint_backend": CheckpointBackend.POSTGRES}
+        )
+        async with graph_session(pg_settings, setup=True):
+            pass
     except Exception as exc:
         # Deliberately broad: any failure to reach Postgres here should
         # degrade to a skip, not a hard failure, regardless of which
@@ -131,7 +139,13 @@ async def db_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     endpoint that reads or writes the database.
     """
     app = create_app()
-    app.dependency_overrides[get_db_session] = lambda: session_override(db_session)
+
+    async def override() -> AsyncIterator[AsyncSession]:
+        yield db_session
+
+    app.dependency_overrides[get_db_session] = override
+    # Legacy CRUD contract tests isolate business handlers; auth tests use strict_client.
+    app.dependency_overrides[authorize_management] = lambda: None
 
     # See `client` fixture above for why raise_app_exceptions=False.
     transport = ASGITransport(app=app, raise_app_exceptions=False)

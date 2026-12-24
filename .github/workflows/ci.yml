@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -25,7 +26,7 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --all-packages
+        run: uv sync --all-packages --group dev
 
       - name: Ruff lint
         run: uv run ruff check .
@@ -55,7 +56,7 @@ jobs:
           POSTGRES_DB: opspilot_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U opspilot"
+          --health-cmd "pg_isready -U opspilot -d opspilot_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -82,10 +83,10 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --all-packages
+        run: uv sync --all-packages --group dev
 
       - name: Run backend tests
-        run: uv run pytest backend/tests -v --cov=opspilot --cov-report=term-missing
+        run: uv run python -m pytest backend/tests -v --cov=opspilot --cov-report=term-missing
 
       - name: Run toy service tests
         run: |
@@ -101,7 +102,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build backend image
-        run: docker build -t opspilot-backend:ci ./backend
+        run: docker build -f backend/Dockerfile -t opspilot-backend:ci .
 
       - name: Build toy service images
         run: |

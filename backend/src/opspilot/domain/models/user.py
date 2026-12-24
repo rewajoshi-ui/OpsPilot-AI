@@ -99,4 +99,3 @@ class APIKey(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     def __repr__(self) -> str:
         return f"APIKey(id={self.id!r}, name={self.name!r})"
-

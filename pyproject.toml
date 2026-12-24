@@ -23,3 +23,6 @@ members = [
 # (ruff.toml, mypy.ini) rather than nested under [tool.*] here, so each tool's
 # config can be read, reviewed, and referenced by CI independently of the
 # workspace metadata above.
+
+[dependency-groups]
+dev = ["ruff>=0.9", "mypy>=1.13", "pytest>=8.3", "pytest-asyncio>=0.24", "pytest-cov>=5", "playwright>=1.49"]

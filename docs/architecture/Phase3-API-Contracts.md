@@ -31,22 +31,31 @@ This is the key decision from Phase 2's follow-up: **no route or service functio
 ```python
 # v1 implementation
 PERMISSIONS_BY_ROLE: dict[str, set[str]] = {
-    "admin": {"incident:read", "incident:write", "incident:delete",
-              "audit_log:read", "org:manage_users"},
+    "admin": {
+        "incident:read",
+        "incident:write",
+        "incident:delete",
+        "audit_log:read",
+        "org:manage_users",
+    },
     "engineer": {"incident:read", "incident:write"},
 }
+
 
 def require_permission(permission: str):
     async def checker(user: User = Depends(get_current_user)):
         if permission not in PERMISSIONS_BY_ROLE[user.role]:
             raise ForbiddenError(permission)
         return user
+
     return checker
+
 
 # Route usage — this line never changes when the model evolves:
 @router.delete("/incidents/{id}")
-async def delete_incident(id: UUID, user: User = Depends(require_permission("incident:delete"))):
-    ...
+async def delete_incident(
+    id: UUID, user: User = Depends(require_permission("incident:delete"))
+): ...
 ```
 
 Every route depends on a **permission string**, never a role name. The v1 `PERMISSIONS_BY_ROLE` dict is a hardcoded lookup; the v2 evolution (a real `roles`/`permissions` join-table model, if a genuine business need ever appears) only replaces the *inside* of `require_permission` — swapping the dict lookup for a database query — and every route in the codebase is untouched. This is the exact same "flexible container, typed contents, one swap boundary" pattern used for the evidence bag (Phase 1) and JSONB columns (Phase 2) — worth naming as a consistent architectural signature of the whole system if asked in an interview.

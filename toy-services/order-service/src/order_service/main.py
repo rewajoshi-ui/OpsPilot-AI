@@ -35,8 +35,7 @@ def create_app() -> FastAPI:
         title="OpsPilot toy service: order-service",
         version="0.1.0",
         description=(
-            "Order creation, lookup, and history. "
-            "Calls user-service and notification-service."
+            "Order creation, lookup, and history. Calls user-service and notification-service."
         ),
     )
 

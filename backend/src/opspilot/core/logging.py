@@ -13,6 +13,7 @@ Loki both expect (Phase 1's portability story extends to logging too).
 
 import logging
 import sys
+from typing import cast
 
 import structlog
 
@@ -66,4 +67,4 @@ def get_logger(name: str) -> structlog.stdlib.BoundLogger:
     Usage: `log = get_logger(__name__)` then `log.info("incident_created", incident_id=...)`
     — event name first, structured fields as kwargs, never an f-string.
     """
-    return structlog.get_logger(name)
+    return cast(structlog.stdlib.BoundLogger, structlog.get_logger(name))
