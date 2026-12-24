@@ -23,10 +23,9 @@ order.
 from collections.abc import Sequence
 
 import sqlalchemy as sa
+from alembic import op
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects import postgresql
-
-from alembic import op
 
 revision: str = "0001"
 down_revision: str | None = None
@@ -47,13 +46,22 @@ EMBEDDING_DIMENSIONS = 1536
 
 user_role_enum = postgresql.ENUM("admin", "engineer", name="user_role")
 incident_status_enum = postgresql.ENUM(
-    "open", "investigating", "awaiting_confirmation", "resolved", "closed",
+    "open",
+    "investigating",
+    "awaiting_confirmation",
+    "resolved",
+    "closed",
     name="incident_status",
 )
 incident_severity_enum = postgresql.ENUM("sev1", "sev2", "sev3", "sev4", name="incident_severity")
 incident_event_type_enum = postgresql.ENUM(
-    "status_change", "agent_started", "hypothesis_proposed", "hypothesis_confirmed",
-    "hypothesis_rejected", "comment", "deploy_detected",
+    "status_change",
+    "agent_started",
+    "hypothesis_proposed",
+    "hypothesis_confirmed",
+    "hypothesis_rejected",
+    "comment",
+    "deploy_detected",
     name="incident_event_type",
 )
 agent_run_status_enum = postgresql.ENUM("success", "failed", "partial", name="agent_run_status")
@@ -99,8 +107,10 @@ def upgrade() -> None:
         "projects",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "org_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False,
+            "org_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("name", sa.String(255), nullable=False),
         sa.Column(
@@ -117,8 +127,10 @@ def upgrade() -> None:
         "users",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "org_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False,
+            "org_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("email", sa.String(255), nullable=False),
         sa.Column("hashed_password", sa.String(255), nullable=False),
@@ -143,8 +155,10 @@ def upgrade() -> None:
         "services",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "project_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("projects.id", ondelete="CASCADE"), nullable=False,
+            "project_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("projects.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("name", sa.String(255), nullable=False),
         sa.Column("description", sa.Text(), nullable=True),
@@ -162,8 +176,10 @@ def upgrade() -> None:
         "sessions",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "user_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False,
+            "user_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("refresh_token_hash", sa.String(255), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
@@ -181,8 +197,10 @@ def upgrade() -> None:
         "api_keys",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "org_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False,
+            "org_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("name", sa.String(255), nullable=False),
         sa.Column("key_hash", sa.String(255), nullable=False),
@@ -200,19 +218,28 @@ def upgrade() -> None:
         "incidents",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "service_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("services.id", ondelete="CASCADE"), nullable=False,
+            "service_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("services.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column(
-            "reported_by", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+            "reported_by",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column("title", sa.String(500), nullable=False),
         sa.Column(
             "status",
             postgresql.ENUM(
-                "open", "investigating", "awaiting_confirmation", "resolved", "closed",
-                name="incident_status", create_type=False,
+                "open",
+                "investigating",
+                "awaiting_confirmation",
+                "resolved",
+                "closed",
+                name="incident_status",
+                create_type=False,
             ),
             nullable=False,
             server_default="open",
@@ -245,15 +272,23 @@ def upgrade() -> None:
         "incident_events",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "incident_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False,
+            "incident_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("incidents.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column(
             "event_type",
             postgresql.ENUM(
-                "status_change", "agent_started", "hypothesis_proposed", "hypothesis_confirmed",
-                "hypothesis_rejected", "comment", "deploy_detected",
-                name="incident_event_type", create_type=False,
+                "status_change",
+                "agent_started",
+                "hypothesis_proposed",
+                "hypothesis_confirmed",
+                "hypothesis_rejected",
+                "comment",
+                "deploy_detected",
+                name="incident_event_type",
+                create_type=False,
             ),
             nullable=False,
         ),
@@ -268,8 +303,10 @@ def upgrade() -> None:
         "agent_runs",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "incident_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False,
+            "incident_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("incidents.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("agent_name", sa.String(100), nullable=False),
         sa.Column("input", postgresql.JSONB(), nullable=False, server_default="{}"),
@@ -294,8 +331,10 @@ def upgrade() -> None:
         "agent_memory",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "org_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False,
+            "org_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("key", sa.String(255), nullable=False),
         sa.Column("value", postgresql.JSONB(), nullable=False, server_default="{}"),
@@ -310,8 +349,10 @@ def upgrade() -> None:
         "embeddings",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "incident_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False,
+            "incident_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("incidents.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("embedding", Vector(EMBEDDING_DIMENSIONS), nullable=False),
         sa.Column("source_text", sa.Text(), nullable=False),
@@ -333,8 +374,10 @@ def upgrade() -> None:
         "reports",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "incident_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False,
+            "incident_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("incidents.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("content", sa.Text(), nullable=False, server_default=""),
         sa.Column(
@@ -356,12 +399,16 @@ def upgrade() -> None:
         "logs",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "incident_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False,
+            "incident_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("incidents.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column(
-            "service_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("services.id", ondelete="CASCADE"), nullable=False,
+            "service_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("services.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("ts", sa.DateTime(timezone=True), nullable=False),
         sa.Column("level", sa.String(20), nullable=False),
@@ -374,12 +421,16 @@ def upgrade() -> None:
         "metrics",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "incident_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False,
+            "incident_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("incidents.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column(
-            "service_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("services.id", ondelete="CASCADE"), nullable=False,
+            "service_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("services.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("metric_name", sa.String(100), nullable=False),
         sa.Column("ts", sa.DateTime(timezone=True), nullable=False),
@@ -392,12 +443,16 @@ def upgrade() -> None:
         "notifications",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "org_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False,
+            "org_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column(
-            "user_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+            "user_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column(
             "channel",
@@ -424,12 +479,16 @@ def upgrade() -> None:
         "audit_logs",
         sa.Column("id", sa.Uuid(as_uuid=True), primary_key=True),
         sa.Column(
-            "org_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False,
+            "org_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("organizations.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column(
-            "user_id", sa.Uuid(as_uuid=True),
-            sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+            "user_id",
+            sa.Uuid(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="SET NULL"),
+            nullable=True,
         ),
         sa.Column("action", sa.String(100), nullable=False),
         sa.Column("resource_type", sa.String(100), nullable=False),

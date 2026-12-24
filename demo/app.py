@@ -1,4 +1,5 @@
 """Run with: python -m uvicorn demo.app:app --host 127.0.0.1 --port 8080"""
+
 from __future__ import annotations
 
 import os
@@ -40,13 +41,18 @@ def create_run(scenario: str, source: str, observations: list[Evidence]) -> dict
     with lock:
         run_id = uuid.uuid4().hex
         config = {"configurable": {"thread_id": run_id}}
-        result = graph.invoke({"scenario": scenario, "source": source, "observations": observations}, config)
+        result = graph.invoke(
+            {"scenario": scenario, "source": source, "observations": observations}, config
+        )
         runs[run_id] = "review" if "__interrupt__" in result else "done"
         while len(runs) > max_runs:
             old, _ = runs.popitem(last=False)
             graph.checkpointer.delete_thread(old)
-        return {"run_id": run_id, "status": runs[run_id],
-                **{k: v for k, v in result.items() if not k.startswith("__")}}
+        return {
+            "run_id": run_id,
+            "status": runs[run_id],
+            **{k: v for k, v in result.items() if not k.startswith("__")},
+        }
 
 
 @app.get("/", response_class=FileResponse)
@@ -56,8 +62,10 @@ def home() -> FileResponse:
 
 @app.get("/api/scenarios")
 def scenarios() -> dict:
-    return {"fixtures": [{"id": key, "title": value} for key, value in SCENARIOS.items()],
-            "local_probe_enabled": live_enabled}
+    return {
+        "fixtures": [{"id": key, "title": value} for key, value in SCENARIOS.items()],
+        "local_probe_enabled": live_enabled,
+    }
 
 
 @app.post("/api/investigate")
@@ -88,5 +96,8 @@ def review(request: ReviewRequest) -> dict:
             raise HTTPException(422, "Hypothesis does not belong to this investigation")
         result = graph.invoke(Command(resume=request.model_dump(exclude={"run_id"})), config)
         runs[request.run_id] = "done"
-        return {"run_id": request.run_id, "status": "done",
-                **{k: v for k, v in result.items() if not k.startswith("__")}}
+        return {
+            "run_id": request.run_id,
+            "status": "done",
+            **{k: v for k, v in result.items() if not k.startswith("__")},
+        }

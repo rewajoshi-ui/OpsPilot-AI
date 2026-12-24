@@ -2,6 +2,7 @@
 
 No LLM calls, credentials, or remote telemetry. Rule scores are not probabilities.
 """
+
 from __future__ import annotations
 
 import os
@@ -49,11 +50,13 @@ class State(TypedDict, total=False):
 
 
 def planner(state: State) -> State:
-    return {"plan": [
-        "Inspect the user lookup, checkout, and notification probes.",
-        "Compare business endpoint failures with the checkout dependency outcome.",
-        "Rank supported hypotheses, then request human review; no remediation is automatic.",
-    ]}
+    return {
+        "plan": [
+            "Inspect the user lookup, checkout, and notification probes.",
+            "Compare business endpoint failures with the checkout dependency outcome.",
+            "Rank supported hypotheses, then request human review; no remediation is automatic.",
+        ]
+    }
 
 
 def collect(state: State) -> State:
@@ -64,8 +67,9 @@ def collect(state: State) -> State:
 
 def rank(state: State) -> State:
     by_service = {row["service"]: row for row in state["evidence"]}
-    user, order, notify = (by_service.get(name) for name in (
-        "user-service", "order-service", "notification-service"))
+    user, order, notify = (
+        by_service.get(name) for name in ("user-service", "order-service", "notification-service")
+    )
     causes: list[Hypothesis] = []
 
     def failed(row: Evidence | None) -> bool:
@@ -75,56 +79,79 @@ def rank(state: State) -> State:
         return row is not None and row["status"] is not None and 200 <= row["status"] < 300
 
     if user and failed(user):
-        correlated = bool(order and order["status"] == 502
-                          and order["error_code"] == "UPSTREAM_SERVICE_ERROR")
-        causes.append({
-            "id": "user-dependency",
-            "title": "User lookup dependency failure",
-            "score": 95 if correlated else 75,
-            "explanation": ("User business lookup failed and checkout reported an upstream-service error. "
-                            "This supports a dependency failure; the probes are contemporaneous, "
-                            "not a verified distributed trace." if correlated else
-                            "The user-service business probe failed; checkout dependency impact is not confirmed."),
-            "evidence_ids": [user["id"]] + ([order["id"]] if correlated and order else []),
-            "next_step": "Inspect user-service application logs and recover the failing dependency.",
-        })
+        correlated = bool(
+            order and order["status"] == 502 and order["error_code"] == "UPSTREAM_SERVICE_ERROR"
+        )
+        causes.append(
+            {
+                "id": "user-dependency",
+                "title": "User lookup dependency failure",
+                "score": 95 if correlated else 75,
+                "explanation": (
+                    "User business lookup failed and checkout reported an upstream-service error. "
+                    "This supports a dependency failure; the probes are contemporaneous, "
+                    "not a verified distributed trace."
+                    if correlated
+                    else "The user-service business probe failed; checkout dependency impact is not confirmed."
+                ),
+                "evidence_ids": [user["id"]] + ([order["id"]] if correlated and order else []),
+                "next_step": "Inspect user-service application logs and recover the failing dependency.",
+            }
+        )
 
     if order and failed(order):
         if order["status"] != 502 and healthy(user):
-            causes.append({
-                "id": "checkout-service", "title": "Checkout service failure", "score": 85,
-                "explanation": "Checkout failed while user lookup succeeded; this narrows the investigation to checkout.",
-                "evidence_ids": [order["id"]] + ([user["id"]] if user else []),
-                "next_step": "Inspect order-service exceptions and recent configuration changes.",
-            })
+            causes.append(
+                {
+                    "id": "checkout-service",
+                    "title": "Checkout service failure",
+                    "score": 85,
+                    "explanation": "Checkout failed while user lookup succeeded; this narrows the investigation to checkout.",
+                    "evidence_ids": [order["id"]] + ([user["id"]] if user else []),
+                    "next_step": "Inspect order-service exceptions and recent configuration changes.",
+                }
+            )
         elif not any(cause["id"] == "user-dependency" for cause in causes):
-            causes.append({
-                "id": "checkout-uncertain", "title": "Checkout dependency or transport failure", "score": 45,
-                "explanation": "Checkout failed without a directly failed user probe; the cause remains uncertain.",
-                "evidence_ids": [order["id"]] + ([user["id"]] if user else []),
-                "next_step": "Collect request-level traces and repeat the dependency probe.",
-            })
+            causes.append(
+                {
+                    "id": "checkout-uncertain",
+                    "title": "Checkout dependency or transport failure",
+                    "score": 45,
+                    "explanation": "Checkout failed without a directly failed user probe; the cause remains uncertain.",
+                    "evidence_ids": [order["id"]] + ([user["id"]] if user else []),
+                    "next_step": "Collect request-level traces and repeat the dependency probe.",
+                }
+            )
 
     if notify and failed(notify):
         checkout_ok = healthy(order)
-        causes.append({
-            "id": "notification-service", "title": "Notification service degradation", "score": 85 if checkout_ok else 70,
-            "explanation": ("Notification probe failed while checkout succeeded. Order-service treats notifications "
-                            "as best effort; do not label this a checkout outage." if checkout_ok else
-                            "Notification probe failed, but checkout also failed or is unknown; separate the symptoms."),
-            "evidence_ids": [notify["id"]] + ([order["id"]] if order else []),
-            "next_step": "Inspect notification worker and delivery queue; verify order status separately.",
-        })
+        causes.append(
+            {
+                "id": "notification-service",
+                "title": "Notification service degradation",
+                "score": 85 if checkout_ok else 70,
+                "explanation": (
+                    "Notification probe failed while checkout succeeded. Order-service treats notifications "
+                    "as best effort; do not label this a checkout outage."
+                    if checkout_ok
+                    else "Notification probe failed, but checkout also failed or is unknown; separate the symptoms."
+                ),
+                "evidence_ids": [notify["id"]] + ([order["id"]] if order else []),
+                "next_step": "Inspect notification worker and delivery queue; verify order status separately.",
+            }
+        )
 
     causes.sort(key=lambda item: (-item["score"], item["id"]))
     return {"hypotheses": causes}
 
 
 def review(state: State) -> State:
-    choice = interrupt({
-        "message": "Select or reject one evidence-backed hypothesis.",
-        "hypotheses": state["hypotheses"],
-    })
+    choice = interrupt(
+        {
+            "message": "Select or reject one evidence-backed hypothesis.",
+            "hypotheses": state["hypotheses"],
+        }
+    )
     return {"review": choice}
 
 
@@ -133,10 +160,13 @@ def report(state: State) -> State:
     selected = next((h for h in state["hypotheses"] if h["id"] == choice["hypothesis_id"]), None)
     status = choice["decision"]
     evidence = state["evidence"]
-    failed = [f'{e["service"]}: {e["status"] if e["status"] is not None else "transport failure"}'
-              for e in evidence if e["status"] is None or e["status"] >= 500]
+    failed = [
+        f"{e['service']}: {e['status'] if e['status'] is not None else 'transport failure'}"
+        for e in evidence
+        if e["status"] is None or e["status"] >= 500
+    ]
     if status == "confirmed" and selected:
-        summary = f'Reviewer selected: {selected["title"]}. {selected["explanation"]}'
+        summary = f"Reviewer selected: {selected['title']}. {selected['explanation']}"
         next_step = selected["next_step"]
         citations = selected["evidence_ids"]
     elif status == "rejected":
@@ -147,12 +177,19 @@ def report(state: State) -> State:
         summary = "No supported failure hypothesis from the supplied probes. This is not proof of system-wide health."
         next_step = "Keep monitoring and collect more context if symptoms persist."
         citations = [e["id"] for e in evidence]
-    return {"report": {
-        "status": status, "source": state["source"], "scenario": state["scenario"],
-        "summary": summary, "observed_failures": failed, "evidence_ids": citations,
-        "review_note": choice.get("note", ""), "recommended_next_step": next_step,
-        "limitations": "Rule scores are not calibrated probabilities. No automatic remediation, production telemetry, or persistent incident records.",
-    }}
+    return {
+        "report": {
+            "status": status,
+            "source": state["source"],
+            "scenario": state["scenario"],
+            "summary": summary,
+            "observed_failures": failed,
+            "evidence_ids": citations,
+            "review_note": choice.get("note", ""),
+            "recommended_next_step": next_step,
+            "limitations": "Rule scores are not calibrated probabilities. No automatic remediation, production telemetry, or persistent incident records.",
+        }
+    }
 
 
 def next_node(state: State) -> str:

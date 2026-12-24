@@ -1,4 +1,5 @@
 """Default-deny management operations; role and tenant are read from DB."""
+
 import uuid
 from typing import Annotated
 
@@ -6,7 +7,9 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from opspilot.api.v1.dependencies import (
-    get_authentication_service, get_project_repository, get_service_repository
+    get_authentication_service,
+    get_project_repository,
+    get_service_repository,
 )
 from opspilot.core.config import Settings, get_settings
 from opspilot.core.exceptions import ForbiddenError, InvalidTokenError, NotFoundError
@@ -18,7 +21,9 @@ from opspilot.services.authentication_service import AuthenticationService
 bearer = HTTPBearer(auto_error=False)
 
 
-def bearer_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> str:
+def bearer_token(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+) -> str:
     if credentials is None:
         raise InvalidTokenError("Missing bearer token.")
     return credentials.credentials

@@ -101,4 +101,4 @@ def get_settings() -> Settings:
     process, not re-parsed on every request. FastAPI routes depend on this
     via `Depends(get_settings)` so tests can override it cleanly.
     """
-    return Settings()  # type: ignore[call-arg]  # required fields come from env/.env
+    return Settings()  # Required fields are read from env/.env.

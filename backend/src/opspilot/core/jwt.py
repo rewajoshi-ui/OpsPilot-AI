@@ -46,8 +46,14 @@ class TokenPayload(BaseModel):
 
 
 def _create_token(
-    *, user_id: uuid.UUID, email: str, role: str, token_type: TokenType,
-    expires_delta: timedelta, settings: Settings, session_id: uuid.UUID | None = None,
+    *,
+    user_id: uuid.UUID,
+    email: str,
+    role: str,
+    token_type: TokenType,
+    expires_delta: timedelta,
+    settings: Settings,
+    session_id: uuid.UUID | None = None,
 ) -> str:
     expires_at = datetime.now(UTC) + expires_delta
     claims = {
@@ -62,7 +68,14 @@ def _create_token(
     return jwt.encode(claims, settings.jwt_secret_key, algorithm=ALGORITHM)
 
 
-def create_access_token(*, user_id: uuid.UUID, email: str, role: str, settings: Settings, session_id: uuid.UUID | None = None) -> str:
+def create_access_token(
+    *,
+    user_id: uuid.UUID,
+    email: str,
+    role: str,
+    settings: Settings,
+    session_id: uuid.UUID | None = None,
+) -> str:
     return _create_token(
         user_id=user_id,
         email=email,
@@ -74,7 +87,14 @@ def create_access_token(*, user_id: uuid.UUID, email: str, role: str, settings: 
     )
 
 
-def create_refresh_token(*, user_id: uuid.UUID, email: str, role: str, settings: Settings, session_id: uuid.UUID | None = None) -> str:
+def create_refresh_token(
+    *,
+    user_id: uuid.UUID,
+    email: str,
+    role: str,
+    settings: Settings,
+    session_id: uuid.UUID | None = None,
+) -> str:
     return _create_token(
         user_id=user_id,
         email=email,

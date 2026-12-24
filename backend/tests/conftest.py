@@ -11,28 +11,27 @@ from collections.abc import AsyncIterator
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from sqlalchemy.pool import NullPool
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key")
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/test")
 os.environ.setdefault("ENVIRONMENT", "ci")
 
-from opspilot.agents.graph import graph_session  # noqa: E402
-from opspilot.core.config import CheckpointBackend, get_settings  # noqa: E402
-from opspilot.db.base import Base  # noqa: E402
-from opspilot.db.session import get_db_session  # noqa: E402
-from opspilot.api.v1.permissions import authorize_management  # noqa: E402
-from opspilot.main import create_app  # noqa: E402  (must follow env setup above)
-
 # Importing this populates Base.metadata with every table (see
 # domain/models/__init__.py) — required before create_all can do anything.
 import opspilot.domain.models  # noqa: E402,F401
+from opspilot.agents.graph import graph_session  # noqa: E402
+from opspilot.api.v1.permissions import authorize_management  # noqa: E402
+from opspilot.core.config import CheckpointBackend, get_settings  # noqa: E402
+from opspilot.db.base import Base  # noqa: E402
+from opspilot.db.session import get_db_session  # noqa: E402
+from opspilot.main import create_app  # noqa: E402  (must follow env setup above)
 
 
 @pytest.fixture
@@ -80,7 +79,9 @@ async def db_engine() -> AsyncIterator[AsyncEngine]:
             await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
             await conn.run_sync(Base.metadata.create_all)
         # Initialize durable checkpoint tables outside each test's rollback transaction.
-        pg_settings = get_settings().model_copy(update={"checkpoint_backend": CheckpointBackend.POSTGRES})
+        pg_settings = get_settings().model_copy(
+            update={"checkpoint_backend": CheckpointBackend.POSTGRES}
+        )
         async with graph_session(pg_settings, setup=True):
             pass
     except Exception as exc:
@@ -138,8 +139,10 @@ async def db_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     endpoint that reads or writes the database.
     """
     app = create_app()
+
     async def override() -> AsyncIterator[AsyncSession]:
         yield db_session
+
     app.dependency_overrides[get_db_session] = override
     # Legacy CRUD contract tests isolate business handlers; auth tests use strict_client.
     app.dependency_overrides[authorize_management] = lambda: None

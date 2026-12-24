@@ -1,4 +1,5 @@
 """Build the actual incident graph with memory or durable PostgreSQL checkpoints."""
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any

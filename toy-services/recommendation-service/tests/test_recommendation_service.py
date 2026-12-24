@@ -10,7 +10,6 @@ from collections.abc import AsyncIterator  # noqa: E402
 
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
-
 from recommendation_service.main import create_app  # noqa: E402
 
 
@@ -83,12 +82,8 @@ async def test_recording_history_boosts_that_category(client: AsyncClient) -> No
 
 async def test_get_history_returns_recorded_entries(client: AsyncClient) -> None:
     user_id = "history-list-user"
-    await client.post(
-        f"/users/{user_id}/recommendations/history", json={"product_id": "p1"}
-    )
-    await client.post(
-        f"/users/{user_id}/recommendations/history", json={"product_id": "p2"}
-    )
+    await client.post(f"/users/{user_id}/recommendations/history", json={"product_id": "p1"})
+    await client.post(f"/users/{user_id}/recommendations/history", json={"product_id": "p2"})
 
     response = await client.get(f"/users/{user_id}/recommendations/history")
 

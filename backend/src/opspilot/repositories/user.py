@@ -92,4 +92,3 @@ class UserRepository(SoftDeleteRepositoryMixin[User], BaseRepository[User]):
             next_cursor = encode_cursor(id_=str(last.id), created_at=last.created_at)
 
         return RepositoryPage[User](items=items, next_cursor=next_cursor, has_more=has_more)
-

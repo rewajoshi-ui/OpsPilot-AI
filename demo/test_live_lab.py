@@ -1,4 +1,5 @@
 """End-to-end tests using actual isolated toy-service HTTP calls."""
+
 import unittest
 
 from langgraph.types import Command
@@ -21,14 +22,27 @@ class LiveLabTests(unittest.TestCase):
                 self.assertEqual([row["status"] for row in observations], statuses)
                 graph = make_graph()
                 config = {"configurable": {"thread_id": scenario}}
-                state = graph.invoke({"scenario": scenario, "source": "local_http_probe",
-                                      "observations": observations}, config)
+                state = graph.invoke(
+                    {
+                        "scenario": scenario,
+                        "source": "local_http_probe",
+                        "observations": observations,
+                    },
+                    config,
+                )
                 if expected:
                     self.assertEqual(state["hypotheses"][0]["id"], expected)
                     self.assertIn("__interrupt__", state)
-                    state = graph.invoke(Command(resume={"decision": "confirmed",
-                                         "hypothesis_id": expected, "note": "Test reviewer"}),
-                                         config)
+                    state = graph.invoke(
+                        Command(
+                            resume={
+                                "decision": "confirmed",
+                                "hypothesis_id": expected,
+                                "note": "Test reviewer",
+                            }
+                        ),
+                        config,
+                    )
                     self.assertEqual(state["report"]["status"], "confirmed")
                 else:
                     self.assertFalse(state["hypotheses"])

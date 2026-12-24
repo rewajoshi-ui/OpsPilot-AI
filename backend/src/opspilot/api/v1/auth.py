@@ -1,4 +1,5 @@
 """Session-backed login, refresh, current user and logout."""
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
@@ -18,7 +19,9 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 @router.post("/login", response_model=LoginResponse)
 async def login(data: LoginRequest, service: Service, settings: SettingsDep) -> LoginResponse:
     access, refresh, user = await service.login(data.email, data.password, data.org_id, settings)
-    return LoginResponse(access_token=access, refresh_token=refresh, user=UserRead.model_validate(user))
+    return LoginResponse(
+        access_token=access, refresh_token=refresh, user=UserRead.model_validate(user)
+    )
 
 
 @router.post("/refresh", response_model=RefreshResponse)

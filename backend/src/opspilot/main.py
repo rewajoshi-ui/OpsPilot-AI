@@ -26,7 +26,10 @@ log = get_logger(__name__)
 
 OPENAPI_TAGS = [
     {"name": "health", "description": "Liveness/readiness checks."},
-    {"name": "authentication", "description": "Session-backed login, refresh, current user and logout."},
+    {
+        "name": "authentication",
+        "description": "Session-backed login, refresh, current user and logout.",
+    },
     {"name": "organizations", "description": "Organization Management — the multi-tenancy root."},
     {"name": "users", "description": "User Management, scoped to an organization."},
     {"name": "projects", "description": "Project Management, scoped to an organization."},

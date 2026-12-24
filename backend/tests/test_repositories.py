@@ -60,18 +60,14 @@ class TestOrganizationRepository:
         assert fetched is not None
         assert fetched.name == "Hooli"
 
-    async def test_get_by_id_returns_none_for_unknown_id(
-        self, db_session: AsyncSession
-    ) -> None:
+    async def test_get_by_id_returns_none_for_unknown_id(self, db_session: AsyncSession) -> None:
         repo = OrganizationRepository(db_session)
 
         assert await repo.get_by_id(uuid.uuid4()) is None
 
 
 class TestUserRepository:
-    async def test_get_by_email_is_scoped_to_organization(
-        self, db_session: AsyncSession
-    ) -> None:
+    async def test_get_by_email_is_scoped_to_organization(self, db_session: AsyncSession) -> None:
         org_a = await _make_org(db_session, name="Org A")
         org_b = await _make_org(db_session, name="Org B")
         repo = UserRepository(db_session)
@@ -113,9 +109,7 @@ class TestUserRepository:
 
 
 class TestProjectAndServiceRepositories:
-    async def test_list_by_org_excludes_other_orgs_projects(
-        self, db_session: AsyncSession
-    ) -> None:
+    async def test_list_by_org_excludes_other_orgs_projects(self, db_session: AsyncSession) -> None:
         org_a = await _make_org(db_session, name="Org A")
         org_b = await _make_org(db_session, name="Org B")
         project_repo = ProjectRepository(db_session)
@@ -164,9 +158,7 @@ class TestIncidentRepository:
             )
         await db_session.flush()
 
-        page = await repo.list_by_service_paginated(
-            service.id, PaginationParams(limit=25)
-        )
+        page = await repo.list_by_service_paginated(service.id, PaginationParams(limit=25))
 
         assert [i.title for i in page.items] == ["Incident 2", "Incident 1", "Incident 0"]
         assert page.has_more is False
@@ -191,9 +183,7 @@ class TestIncidentRepository:
             )
         await db_session.flush()
 
-        first_page = await repo.list_by_service_paginated(
-            service.id, PaginationParams(limit=2)
-        )
+        first_page = await repo.list_by_service_paginated(service.id, PaginationParams(limit=2))
         assert [i.title for i in first_page.items] == ["Incident 4", "Incident 3"]
         assert first_page.has_more is True
         assert first_page.next_cursor is not None

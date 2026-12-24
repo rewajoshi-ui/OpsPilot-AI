@@ -23,24 +23,42 @@ class IncidentRepository(SoftDeleteRepositoryMixin[Incident], BaseRepository[Inc
     model = Incident
 
     async def service_in_org(self, service_id: uuid.UUID, org_id: uuid.UUID) -> bool:
-        stmt = select(Service.id).join(Project).where(
-            Service.id == service_id, Project.org_id == org_id,
-            Service.deleted_at.is_(None), Project.deleted_at.is_(None),
+        stmt = (
+            select(Service.id)
+            .join(Project)
+            .where(
+                Service.id == service_id,
+                Project.org_id == org_id,
+                Service.deleted_at.is_(None),
+                Project.deleted_at.is_(None),
+            )
         )
         return (await self._session.execute(stmt)).scalar_one_or_none() is not None
 
-    async def scoped(self, incident_id: uuid.UUID, org_id: uuid.UUID, lock: bool = False) -> Incident | None:
-        stmt = select(Incident).join(Service).join(Project).where(
-            Incident.id == incident_id, Project.org_id == org_id,
-            Incident.deleted_at.is_(None), Service.deleted_at.is_(None), Project.deleted_at.is_(None),
+    async def scoped(
+        self, incident_id: uuid.UUID, org_id: uuid.UUID, lock: bool = False
+    ) -> Incident | None:
+        stmt = (
+            select(Incident)
+            .join(Service)
+            .join(Project)
+            .where(
+                Incident.id == incident_id,
+                Project.org_id == org_id,
+                Incident.deleted_at.is_(None),
+                Service.deleted_at.is_(None),
+                Project.deleted_at.is_(None),
+            )
         )
         if lock:
             stmt = stmt.with_for_update(of=Incident).execution_options(populate_existing=True)
         return (await self._session.execute(stmt)).scalar_one_or_none()
 
     async def events(self, incident_id: uuid.UUID) -> list[IncidentEvent]:
-        stmt = select(IncidentEvent).where(IncidentEvent.incident_id == incident_id).order_by(
-            IncidentEvent.created_at, IncidentEvent.id
+        stmt = (
+            select(IncidentEvent)
+            .where(IncidentEvent.incident_id == incident_id)
+            .order_by(IncidentEvent.created_at, IncidentEvent.id)
         )
         return list((await self._session.execute(stmt)).scalars().all())
 

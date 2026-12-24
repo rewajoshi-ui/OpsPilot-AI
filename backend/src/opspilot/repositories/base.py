@@ -12,17 +12,14 @@ once per entity.
 
 import datetime as dt
 import uuid
-from typing import Generic, TypeVar
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from opspilot.db.base import Base
 
-ModelT = TypeVar("ModelT", bound=Base)
 
-
-class BaseRepository(Generic[ModelT]):
+class BaseRepository[ModelT: Base]:
     model: type[ModelT]
 
     def __init__(self, session: AsyncSession) -> None:
@@ -73,7 +70,7 @@ class BaseRepository(Generic[ModelT]):
         await self._session.refresh(entity)
 
 
-class SoftDeleteRepositoryMixin(Generic[ModelT]):
+class SoftDeleteRepositoryMixin[ModelT: Base]:
     """Mixed into repositories for models that have `deleted_at`.
 
     Overrides `get_by_id` to exclude soft-deleted rows by default, and

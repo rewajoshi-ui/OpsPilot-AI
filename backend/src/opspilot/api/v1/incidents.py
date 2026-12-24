@@ -1,4 +1,5 @@
 """Authenticated, tenant-scoped incident workflow."""
+
 import uuid
 from typing import Annotated, Any
 
@@ -6,13 +7,15 @@ from fastapi import APIRouter, Depends, status
 
 from opspilot.api.v1.dependencies import DbSession
 from opspilot.api.v1.permissions import CurrentUser
-from opspilot.repositories.incident import IncidentRepository
 from opspilot.core.config import Settings, get_settings
+from opspilot.repositories.incident import IncidentRepository
 from opspilot.schemas.incident import IncidentCreate, InvestigationReview, InvestigationStart
 from opspilot.services.incident_service import IncidentService
 
 
-def incident_service(session: DbSession, settings: Annotated[Settings, Depends(get_settings)]) -> IncidentService:
+def incident_service(
+    session: DbSession, settings: Annotated[Settings, Depends(get_settings)]
+) -> IncidentService:
     return IncidentService(IncidentRepository(session), settings)
 
 
@@ -31,12 +34,14 @@ async def get(incident_id: uuid.UUID, user: CurrentUser, service: Service) -> di
 
 
 @router.post("/{incident_id}/investigate")
-async def investigate(incident_id: uuid.UUID, data: InvestigationStart,
-                      user: CurrentUser, service: Service) -> dict[str, Any]:
+async def investigate(
+    incident_id: uuid.UUID, data: InvestigationStart, user: CurrentUser, service: Service
+) -> dict[str, Any]:
     return await service.investigate(user, incident_id, data.scenario)
 
 
 @router.post("/{incident_id}/review")
-async def review(incident_id: uuid.UUID, data: InvestigationReview,
-                 user: CurrentUser, service: Service) -> dict[str, Any]:
+async def review(
+    incident_id: uuid.UUID, data: InvestigationReview, user: CurrentUser, service: Service
+) -> dict[str, Any]:
     return await service.review(user, incident_id, data)

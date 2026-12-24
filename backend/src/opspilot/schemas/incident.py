@@ -1,4 +1,5 @@
 """Authenticated incident and review request contracts."""
+
 import uuid
 from typing import Literal
 
@@ -14,7 +15,9 @@ class IncidentCreate(BaseModel):
 
 
 class InvestigationStart(BaseModel):
-    scenario: Literal["user-outage", "checkout-outage", "notification-outage", "healthy", "uncertain"]
+    scenario: Literal[
+        "user-outage", "checkout-outage", "notification-outage", "healthy", "uncertain"
+    ]
 
 
 class InvestigationReview(BaseModel):

@@ -27,8 +27,6 @@ class ServiceRepository(SoftDeleteRepositoryMixin[Service], BaseRepository[Servi
     model = Service
 
     async def list_by_project(self, project_id: uuid.UUID) -> list[Service]:
-        stmt = select(Service).where(
-            Service.project_id == project_id, Service.deleted_at.is_(None)
-        )
+        stmt = select(Service).where(Service.project_id == project_id, Service.deleted_at.is_(None))
         result = await self._session.execute(stmt)
         return list(result.scalars().all())

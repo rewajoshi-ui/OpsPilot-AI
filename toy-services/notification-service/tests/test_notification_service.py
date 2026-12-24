@@ -16,7 +16,6 @@ from collections.abc import AsyncIterator  # noqa: E402
 
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
-
 from notification_service.main import create_app  # noqa: E402
 from notification_service.notifications import resume_worker  # noqa: E402
 

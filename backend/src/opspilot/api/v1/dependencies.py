@@ -16,8 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from opspilot.db.session import get_db_session
 from opspilot.repositories.organization import OrganizationRepository
 from opspilot.repositories.project import ProjectRepository, ServiceRepository
-from opspilot.repositories.user import UserRepository
 from opspilot.repositories.session import SessionRepository
+from opspilot.repositories.user import UserRepository
 from opspilot.services.authentication_service import AuthenticationService
 from opspilot.services.organization_service import OrganizationService
 from opspilot.services.project_service import ProjectService

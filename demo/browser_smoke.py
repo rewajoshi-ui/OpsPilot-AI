@@ -1,9 +1,11 @@
 """Real browser smoke test of standalone OpsPilot demo; run from repo root."""
+
 import json
 import socket
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import httpx
 from playwright.sync_api import sync_playwright
@@ -15,15 +17,25 @@ def main() -> None:
     port = s.getsockname()[1]
     s.close()
     url = f"http://127.0.0.1:{port}"
-    p = subprocess.Popen([sys.executable, "-m", "uvicorn", "demo.app:app",
-                          "--host", "127.0.0.1", "--port", str(port)])
+    p = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "demo.app:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ]
+    )
     try:
         for _ in range(100):
             try:
                 if httpx.get(url + "/api/scenarios", timeout=1, trust_env=False).status_code == 200:
                     break
             except httpx.RequestError:
-                time.sleep(.1)
+                time.sleep(0.1)
         else:
             raise RuntimeError("Server did not become ready")
         with sync_playwright() as pw:
@@ -43,7 +55,7 @@ def main() -> None:
             page.locator("#report").filter(has_text="Status: confirmed").wait_for()
             with page.expect_download() as dl:
                 page.click("#export")
-            with open(dl.value.path()) as f:
+            with Path(dl.value.path()).open() as f:
                 assert json.load(f)["report"]["status"] == "confirmed"
             page.select_option("#scenario", "notification-outage")
             page.click("#run")

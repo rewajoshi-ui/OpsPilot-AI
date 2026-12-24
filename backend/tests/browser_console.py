@@ -3,6 +3,7 @@
 Run only with ENVIRONMENT=ci and an isolated disposable Postgres DB. Seeds
 one fictional tenant, does not delete other tenants, and never uses real data.
 """
+
 import asyncio
 import json
 import os
@@ -11,11 +12,13 @@ import subprocess
 import sys
 import time
 import uuid
+from pathlib import Path
 
 import httpx
 from playwright.sync_api import sync_playwright
 from sqlalchemy import text
 
+import opspilot.domain.models  # noqa: F401
 from opspilot.core.security import hash_password
 from opspilot.db.base import Base
 from opspilot.db.session import get_engine, get_session_factory
@@ -23,7 +26,6 @@ from opspilot.domain.models.enums import UserRole
 from opspilot.domain.models.organization import Organization
 from opspilot.domain.models.project import Project, Service
 from opspilot.domain.models.user import User
-import opspilot.domain.models  # noqa: F401
 
 
 async def seed(email: str, password: str) -> None:
@@ -36,8 +38,17 @@ async def seed(email: str, password: str) -> None:
         session.add(org)
         await session.flush()
         project = Project(org_id=org.id, name="Toy Commerce")
-        session.add_all([project, User(org_id=org.id, email=email, role=UserRole.ADMIN,
-                                       hashed_password=hash_password(password))])
+        session.add_all(
+            [
+                project,
+                User(
+                    org_id=org.id,
+                    email=email,
+                    role=UserRole.ADMIN,
+                    hashed_password=hash_password(password),
+                ),
+            ]
+        )
         await session.flush()
         session.add(Service(project_id=project.id, name="order-service"))
         await session.commit()
@@ -55,15 +66,25 @@ def main() -> None:
     port = s.getsockname()[1]
     s.close()
     url = f"http://127.0.0.1:{port}"
-    p = subprocess.Popen([sys.executable, "-m", "uvicorn", "opspilot.main:app",
-                          "--host", "127.0.0.1", "--port", str(port)])
+    p = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "opspilot.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ]
+    )
     try:
         for _ in range(100):
             try:
                 if httpx.get(url + "/api/v1/health", timeout=1, trust_env=False).status_code == 200:
                     break
             except httpx.RequestError:
-                time.sleep(.1)
+                time.sleep(0.1)
         else:
             raise RuntimeError("Server did not become ready")
         with sync_playwright() as pw:
@@ -78,7 +99,7 @@ def main() -> None:
                 page.fill("#password", password)
                 page.click("#login button")
                 page.locator("#message").filter(has_text="Signed in.").wait_for()
-                page.locator("#service option").first.wait_for(state="attached")
+                page.locator("#service option").first.wait_for()
 
             sign_in()
             page.fill("#title", "Checkout dependency fault")
@@ -100,7 +121,7 @@ def main() -> None:
             assert '"status": "confirmed"' in page.locator("#report").inner_text()
             with page.expect_download() as dl:
                 page.click("#export")
-            with open(dl.value.path()) as f:
+            with Path(dl.value.path()).open() as f:
                 assert json.load(f)["report"]["status"] == "confirmed"
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -109,7 +130,9 @@ def main() -> None:
             assert page.locator("#workspace").is_hidden()
             assert not errors, errors
             browser.close()
-        print("Authenticated browser smoke passed: login, create, pause, reload, review, export, logout, mobile.")
+        print(
+            "Authenticated browser smoke passed: login, create, pause, reload, review, export, logout, mobile."
+        )
     finally:
         p.terminate()
         p.wait(timeout=15)
