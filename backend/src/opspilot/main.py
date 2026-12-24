@@ -7,9 +7,11 @@ Anything more belongs in a lower layer (services, repositories, agents).
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 
 from opspilot.agents.graph import get_checkpointer
 from opspilot.api.v1.router import api_router
@@ -24,11 +26,12 @@ log = get_logger(__name__)
 
 OPENAPI_TAGS = [
     {"name": "health", "description": "Liveness/readiness checks."},
-    {"name": "authentication", "description": "Login. No JWT/sessions/RBAC yet."},
+    {"name": "authentication", "description": "Session-backed login, refresh, current user and logout."},
     {"name": "organizations", "description": "Organization Management — the multi-tenancy root."},
     {"name": "users", "description": "User Management, scoped to an organization."},
     {"name": "projects", "description": "Project Management, scoped to an organization."},
     {"name": "services", "description": "Service Registry, scoped to a project."},
+    {"name": "incidents", "description": "Authenticated incident review."},
 ]
 
 
@@ -85,6 +88,10 @@ def create_app() -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(api_router, prefix="/api/v1")
+
+    @app.get("/incident-console", response_class=FileResponse, include_in_schema=False)
+    async def incident_console() -> FileResponse:
+        return FileResponse(Path(__file__).with_name("static") / "incident.html")
 
     return app
 

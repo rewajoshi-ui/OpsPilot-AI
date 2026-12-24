@@ -10,4 +10,4 @@ All 77 backend tests passed using an actual isolated PostgreSQL database with th
 
 ## Remaining
 
-Not production-ready: rate limiting, MFA/password resets, session cleanup, audit/event integration, and deployment security are not included. No roles beyond the existing admin/engineer model. The standalone demo remains unauthenticated and loopback-only. The original incident API persistence and observability integration are subsequent milestones.
+Not production-ready: rate limiting, MFA/password resets, session cleanup, audit/event integration, and deployment security are not included. No roles beyond the existing admin/engineer model. The standalone demo remains unauthenticated and loopback-only. The authenticated incident API now persists reports and evidence; the observability integration remains a subsequent milestone.

@@ -13,12 +13,46 @@ from datetime import datetime
 from sqlalchemy import select
 
 from opspilot.core.pagination import PaginationParams, RepositoryPage, decode_cursor, encode_cursor
-from opspilot.domain.models.incident import Incident
+from opspilot.domain.models.incident import Incident, IncidentEvent
+from opspilot.domain.models.project import Project, Service
+from opspilot.domain.models.report import Report
 from opspilot.repositories.base import BaseRepository, SoftDeleteRepositoryMixin
 
 
 class IncidentRepository(SoftDeleteRepositoryMixin[Incident], BaseRepository[Incident]):
     model = Incident
+
+    async def service_in_org(self, service_id: uuid.UUID, org_id: uuid.UUID) -> bool:
+        stmt = select(Service.id).join(Project).where(
+            Service.id == service_id, Project.org_id == org_id,
+            Service.deleted_at.is_(None), Project.deleted_at.is_(None),
+        )
+        return (await self._session.execute(stmt)).scalar_one_or_none() is not None
+
+    async def scoped(self, incident_id: uuid.UUID, org_id: uuid.UUID, lock: bool = False) -> Incident | None:
+        stmt = select(Incident).join(Service).join(Project).where(
+            Incident.id == incident_id, Project.org_id == org_id,
+            Incident.deleted_at.is_(None), Service.deleted_at.is_(None), Project.deleted_at.is_(None),
+        )
+        if lock:
+            stmt = stmt.with_for_update(of=Incident).execution_options(populate_existing=True)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    async def events(self, incident_id: uuid.UUID) -> list[IncidentEvent]:
+        stmt = select(IncidentEvent).where(IncidentEvent.incident_id == incident_id).order_by(
+            IncidentEvent.created_at, IncidentEvent.id
+        )
+        return list((await self._session.execute(stmt)).scalars().all())
+
+    async def report(self, incident_id: uuid.UUID) -> Report | None:
+        stmt = select(Report).where(Report.incident_id == incident_id)
+        return (await self._session.execute(stmt)).scalar_one_or_none()
+
+    def add_event(self, event: IncidentEvent) -> None:
+        self._session.add(event)
+
+    def add_report(self, report: Report) -> None:
+        self._session.add(report)
 
     async def list_by_service_paginated(
         self, service_id: uuid.UUID, pagination: PaginationParams
