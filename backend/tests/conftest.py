@@ -23,7 +23,8 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key")
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://test:test@localhost:5432/test")
 os.environ.setdefault("ENVIRONMENT", "ci")
 
-from opspilot.core.config import get_settings  # noqa: E402
+from opspilot.agents.graph import graph_session  # noqa: E402
+from opspilot.core.config import CheckpointBackend, get_settings  # noqa: E402
 from opspilot.db.base import Base  # noqa: E402
 from opspilot.db.session import get_db_session  # noqa: E402
 from opspilot.api.v1.permissions import authorize_management  # noqa: E402
@@ -78,6 +79,10 @@ async def db_engine() -> AsyncIterator[AsyncEngine]:
         async with engine.begin() as conn:
             await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
             await conn.run_sync(Base.metadata.create_all)
+        # Initialize durable checkpoint tables outside each test's rollback transaction.
+        pg_settings = get_settings().model_copy(update={"checkpoint_backend": CheckpointBackend.POSTGRES})
+        async with graph_session(pg_settings, setup=True):
+            pass
     except Exception as exc:
         # Deliberately broad: any failure to reach Postgres here should
         # degrade to a skip, not a hard failure, regardless of which

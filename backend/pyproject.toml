@@ -24,7 +24,9 @@ dependencies = [
     # Agent orchestration (Phase 1 + Phase 4). Pinned loosely for now;
     # business logic milestones will lock exact versions once agents
     # are implemented against them.
-    "langgraph>=0.2",
+    "langgraph>=1.0",
+    "langgraph-checkpoint-postgres>=3.0",
+    "psycopg[binary]>=3.2",
     "langchain-core>=0.3",
 ]
 

@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -25,7 +26,7 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --all-packages
+        run: uv sync --all-packages --group dev
 
       - name: Ruff lint
         run: uv run ruff check .
@@ -82,7 +83,7 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --all-packages
+        run: uv sync --all-packages --group dev
 
       - name: Run backend tests
         run: uv run pytest backend/tests -v --cov=opspilot --cov-report=term-missing

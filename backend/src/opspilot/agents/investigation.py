@@ -159,7 +159,7 @@ def next_node(state: State) -> str:
     return "review" if state["hypotheses"] else "report"
 
 
-def make_graph() -> Any:
+def make_graph(checkpointer: Any = None) -> Any:
     graph = StateGraph(State)
     graph.add_node("planner", planner)
     graph.add_node("evidence", collect)
@@ -172,4 +172,4 @@ def make_graph() -> Any:
     graph.add_conditional_edges("rank", next_node, {"review": "review", "report": "report"})
     graph.add_edge("review", "report")
     graph.add_edge("report", END)
-    return graph.compile(checkpointer=InMemorySaver())
+    return graph.compile(checkpointer=checkpointer if checkpointer is not None else InMemorySaver())

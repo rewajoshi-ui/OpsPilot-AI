@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
-from opspilot.agents.graph import get_checkpointer
+from opspilot.agents.graph import graph_session
 from opspilot.api.v1.router import api_router
 from opspilot.core.config import get_settings
 from opspilot.core.error_handlers import register_exception_handlers
@@ -50,7 +50,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # to need it.
     get_engine()
     get_redis_client()
-    get_checkpointer(settings)
+    async with graph_session(settings, setup=True):
+        pass
 
     yield
 

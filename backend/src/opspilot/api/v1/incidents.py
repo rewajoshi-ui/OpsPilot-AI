@@ -7,12 +7,13 @@ from fastapi import APIRouter, Depends, status
 from opspilot.api.v1.dependencies import DbSession
 from opspilot.api.v1.permissions import CurrentUser
 from opspilot.repositories.incident import IncidentRepository
+from opspilot.core.config import Settings, get_settings
 from opspilot.schemas.incident import IncidentCreate, InvestigationReview, InvestigationStart
 from opspilot.services.incident_service import IncidentService
 
 
-def incident_service(session: DbSession) -> IncidentService:
-    return IncidentService(IncidentRepository(session))
+def incident_service(session: DbSession, settings: Annotated[Settings, Depends(get_settings)]) -> IncidentService:
+    return IncidentService(IncidentRepository(session), settings)
 
 
 Service = Annotated[IncidentService, Depends(incident_service)]

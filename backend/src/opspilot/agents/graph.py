@@ -1,31 +1,22 @@
-"""LangGraph investigation pipeline — placeholder.
+"""Build the actual incident graph with memory or durable PostgreSQL checkpoints."""
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
 
-The real graph (Planner -> Evidence -> Root Cause -> Report agents, the
-InvestigationState schema, the human-confirm/reject interrupt) is built in
-the agent-implementation milestone, per Phase 1 Section 5 and Phase 4.
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-This module exists now only so `main.py`'s startup sequence has a real
-`get_checkpointer()` to call — reserving the slot — without the rest of
-the app depending on agent internals that don't exist yet.
-"""
-
-from langgraph.checkpoint.memory import MemorySaver
-
+from opspilot.agents.investigation import make_graph
 from opspilot.core.config import CheckpointBackend, Settings
 
 
-def get_checkpointer(settings: Settings) -> MemorySaver:
-    """Return the configured LangGraph checkpointer.
-
-    Always returns an in-memory checkpointer for now, regardless of
-    `CHECKPOINT_BACKEND`. The Postgres-backed checkpointer (Phase 4) is
-    wired in during the agent-implementation milestone, once there's an
-    actual graph whose state needs to survive a process restart — adding
-    it now would be persistence with nothing to persist.
-    """
-    if settings.checkpoint_backend == CheckpointBackend.POSTGRES:
-        raise NotImplementedError(
-            "Postgres-backed checkpointing lands with the agent-implementation "
-            "milestone. Set CHECKPOINT_BACKEND=memory until then."
-        )
-    return MemorySaver()
+@asynccontextmanager
+async def graph_session(settings: Settings, *, setup: bool = False) -> AsyncIterator[Any]:
+    if settings.checkpoint_backend == CheckpointBackend.MEMORY:
+        yield make_graph()
+        return
+    # SQLAlchemy uses asyncpg, whereas LangGraph's saver uses psycopg.
+    dsn = settings.database_url.replace("postgresql+asyncpg://", "postgresql://", 1)
+    async with AsyncPostgresSaver.from_conn_string(dsn) as saver:
+        if setup:
+            await saver.setup()
+        yield make_graph(saver)

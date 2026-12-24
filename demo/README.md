@@ -63,8 +63,8 @@ For each failure scenario, the graph resumed only after a test-provided review d
 ## Limits and remaining original scope
 
 - Existing original Phase 0–4 design and source are retained; the original backend now implements a local auth/RBAC/session/logout and database-backed incident investigation milestone. Its authenticated console is separate from this standalone lab. The full Next.js dashboard remains incomplete.
-- The original backend's deterministic graph reconstructs a pause from persisted PostgreSQL evidence; general persistent Postgres LangGraph checkpoints and vector historical incident search remain pending.
+- The original backend offers real PostgreSQL LangGraph checkpoints as an opt-in mode as well as deterministic replay in memory mode. Historical vector search remains pending.
 - Live observability adapters for Loki, Prometheus, traces and deployments, and production evidence correlation are not implemented here. This experiment captures HTTP responses only; no claim is made of tracing across the requests.
 - Deterministic rules replace LLM reasoning; planner/evidence/rank/report graph nodes are working, but no general-purpose autonomous LLM agents or general incident diagnosis.
 - No production data, authentication, access control, real remediation, or production cloud deployment. Recommendation service is not needed by this checkout experiment.
-- The full Docker stack is not tested here. Browser smoke scripts are included in CI; local Chromium binary installation was blocked.
+- The full Docker stack is not tested here. GitHub Actions passed the standalone browser smoke; local Chromium binary installation was blocked.

@@ -156,7 +156,7 @@ cd backend
 uv run python -m opspilot.bootstrap --org "Demo Company" --email admin@example.com --demo
 ```
 
-Use `/api/v1/auth/login` with your email, password and optional organization UUID, then send the access token as `Authorization: Bearer <token>`. If an email belongs to multiple organizations, `org_id` is required. See [auth verification and limitations](docs/AUTH-MILESTONE.md). After the backend starts, open http://localhost:8000/incident-console, sign in, choose the seeded Toy Commerce project and order-service, create an incident, investigate the labelled fixture, review, then export the report. The incident UUID can be loaded again after re-login. See [the integrated walkthrough](docs/INCIDENT-MILESTONE.md).
+Use `/api/v1/auth/login` with your email, password and optional organization UUID, then send the access token as `Authorization: Bearer <token>`. If an email belongs to multiple organizations, `org_id` is required. See [auth verification and limitations](docs/AUTH-MILESTONE.md). After the backend starts, open http://localhost:8000/incident-console, sign in, choose the seeded Toy Commerce project and order-service, create an incident, investigate the labelled fixture, review, then export the report. The incident UUID can be loaded again after re-login. Set `CHECKPOINT_BACKEND=postgres` before starting the original backend for durable LangGraph checkpoints. Keep the same checkpoint backend for an incident until review is complete. See [the integrated walkthrough](docs/INCIDENT-MILESTONE.md).
 
 Once running:
 - Backend health check: http://localhost:8000/api/v1/health
@@ -185,7 +185,7 @@ runnable, tested, and commit-able before the next one starts.
 - Platform Services ✅ — Organization/User/Project/Service Registry CRUD, service layer, DI
 - Authentication ✅ (local milestone) — persisted sessions, login/refresh/me/logout and admin/engineer tenant-scoped management RBAC; no production hardening claim
 - **Toy Microservice Ecosystem** ✅ — user/order/notification/recommendation services, cross-service calls, fault injection *(current)*
-- **Persisted incident API and authenticated console** ✅ — tenant-scoped synthetic evidence, deterministic graph replay, human review and SQL report (local milestone)
+- **Persisted incident API and authenticated console** ✅ — tenant-scoped synthetic evidence, memory replay or real PostgreSQL checkpoints, human review and SQL report (local milestone)
 - **Local incident-review lab** ✅ — real local HTTP fault tests, LangGraph ranking, human review, report export (bounded demo)
 - Observability — OTel instrumentation in every service
 - Agent Intelligence — LangGraph agents + checkpointing (Phase 4)
